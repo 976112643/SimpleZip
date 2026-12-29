@@ -16,7 +16,7 @@ namespace SimpleZip
             base.OnStartup(e);
             DispatcherUnhandledException += App_DispatcherUnhandledException;
             WindowActivation.PrepareProcess();
-            ThemeManager.Apply(Settings.Theme, true);
+            ThemeManager.Apply(Settings.Theme);
             string[] args = e.Args ?? new string[0];
             if (args.Length == 0)
             {

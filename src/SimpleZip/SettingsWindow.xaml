@@ -216,7 +216,7 @@
                                     <Border Height="1" Background="{DynamicResource BorderBrushLight}" Margin="0,0,0,12" />
                                     <TextBlock Text="版本：26.06" FontSize="12.5" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
                                     <TextBlock Text="压缩/解压引擎：7-Zip 26.06（7z.dll / 7z.exe）" FontSize="12.5" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
-                                    <TextBlock Text="界面框架：WPF (.NET Framework 4.6.2) + WPF-UI 4.3" FontSize="12.5" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
+                                    <TextBlock Text="界面框架：WPF (.NET Framework 4.6.2)" FontSize="12.5" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
                                     <TextBlock Text="许可：GNU LGPL v2.1+（详见 License.txt）" FontSize="12.5" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,0" />
                                 </StackPanel>
                             </Border>

@@ -21,9 +21,8 @@
     <Description>简单压缩 SimpleZip</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WPF-UI" Version="4.3.0" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net462" Version="1.0.3" PrivateAssets="all" />
-    </ItemGroup>
+  </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Resource Include="Assets\*.png" />

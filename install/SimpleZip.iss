@@ -174,6 +174,19 @@ begin
   end;
 end;
 
+procedure PrecompileNativeImages(const ExePath: string);
+var
+  NgenPath: string;
+  ResultCode: Integer;
+begin
+  NgenPath := ExpandConstant('{win}\Microsoft.NET\Framework64\v4.0.30319\ngen.exe');
+  if not FileExists(NgenPath) then Exit;
+  if Exec(NgenPath, 'install "' + ExePath + '" /nologo', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('SimpleZip NGen 退出码=' + IntToStr(ResultCode))
+  else
+    Log('启动 NGen 失败');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -182,6 +195,8 @@ begin
   if CurStep = ssPostInstall then
   begin
     ExePath := ExpandConstant('{app}\SimpleZip.exe');
+    { 预编译本机映像，避免首次启动时 JIT 造成明显延迟 }
+    PrecompileNativeImages(ExePath);
     ResultCode := 1;
     if FileExists(ExePath) then
       Exec(ExePath, '--register-assoc --no-restart', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
@@ -217,6 +232,8 @@ begin
       Exec(ExePath, '--unregister-assoc', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if ResultCode <> 0 then
       CleanupAssocFallback;
+    if FileExists(ExpandConstant('{win}\Microsoft.NET\Framework64\v4.0.30319\ngen.exe')) then
+      Exec(ExpandConstant('{win}\Microsoft.NET\Framework64\v4.0.30319\ngen.exe'), 'uninstall "' + ExePath + '" /nologo', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end
   else if CurUninstallStep = usPostUninstall then
   begin

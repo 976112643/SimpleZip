@@ -8,11 +8,14 @@ using System.Windows.Media;
 
 namespace SimpleZip
 {
-    /// <summary>浅色 / 深色 / 跟随系统主题切换：替换动态配色资源并同步 WPF-UI 主题。</summary>
+    /// <summary>浅色 / 深色 / 跟随系统主题切换：替换动态配色资源并同步 DWM 窗口主题。</summary>
     public static class ThemeManager
     {
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+        private static bool _hasApplied;
+        private static string _appliedEffective;
 
         public static bool IsDark { get; private set; }
         public static event Action ThemeChanged;
@@ -28,7 +31,7 @@ namespace SimpleZip
                         if (!string.Equals(Settings.Theme, "system", StringComparison.OrdinalIgnoreCase)) return;
                         var app = Application.Current;
                         if (app == null) return;
-                        app.Dispatcher.BeginInvoke(new Action(() => Apply("system", true)));
+                        app.Dispatcher.BeginInvoke(new Action(() => Apply("system")));
                     }
                     catch { }
                 };
@@ -65,20 +68,16 @@ namespace SimpleZip
             return false;
         }
 
-        public static void Apply(string theme, bool updateWpfUi = true)
+        public static void Apply(string theme, bool force = false)
         {
-            bool dark = ResolveEffective(theme) == "dark";
+            string effective = ResolveEffective(theme);
+            if (_hasApplied && !force && string.Equals(_appliedEffective, effective, StringComparison.Ordinal))
+                return;
+
+            bool dark = effective == "dark";
             IsDark = dark;
-            if (updateWpfUi)
-            {
-                try
-                {
-                    Wpf.Ui.Appearance.ApplicationThemeManager.Apply(dark
-                        ? Wpf.Ui.Appearance.ApplicationTheme.Dark
-                        : Wpf.Ui.Appearance.ApplicationTheme.Light);
-                }
-                catch { }
-            }
+            _hasApplied = true;
+            _appliedEffective = effective;
 
             // 浅色
             if (!dark)

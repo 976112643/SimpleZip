@@ -7,12 +7,14 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace SimpleZip
 {
@@ -49,6 +51,8 @@ namespace SimpleZip
         private ArchiveListing _listing;
         private List<FileRow> _rows = new List<FileRow>();
         private bool _suppressAddress;
+        private int _loadVersion;
+        private string _pendingSelectPath;
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
@@ -84,16 +88,20 @@ namespace SimpleZip
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            ThemeManager.Apply(Settings.Theme, true);
             UpdateMenuChecks();
+            UpdateMaximizeIcon();
+            // 先让窗口完成首帧绘制，再异步读取目录与图标，避免冷启动阻塞在磁盘/Shell 调用上
+            Dispatcher.BeginInvoke(new Action(LoadInitialLocation), DispatcherPriority.Background);
+        }
+
+        private void LoadInitialLocation()
+        {
             string start = _initialTarget;
             if (string.IsNullOrEmpty(start))
             {
                 start = Settings.LastFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             }
             NavigateInitial(start);
-            UpdateMaximizeIcon();
-            WindowActivation.Attach(this);
         }
 
         private void NavigateInitial(string start)
@@ -130,6 +138,7 @@ namespace SimpleZip
             }
             _loc = new BrowserLocation { Folder = folder };
             _listing = null;
+            _pendingSelectPath = null;
             if (record) PushHistory(_loc);
             try { Settings.LastFolder = folder; } catch { }
             RefreshList();
@@ -158,6 +167,7 @@ namespace SimpleZip
             }
             _listing = listing;
             _loc = new BrowserLocation { Archive = Path.GetFullPath(archivePath), Inner = (inner ?? "").Trim('/') };
+            _pendingSelectPath = null;
             if (record) PushHistory(_loc);
             RefreshList();
         }
@@ -222,108 +232,157 @@ namespace SimpleZip
         // ================= 列表刷新 =================
         private void RefreshList()
         {
+            var loc = CloneLoc(_loc);
+            int version = ++_loadVersion;
+            _rows = new List<FileRow>();
+            _suppressAddress = true;
+            FileListView.ItemsSource = null;
+            _suppressAddress = false;
+            ApplyLocationToUi();
+
+            if (loc.IsArchive)
+            {
+                if (_listing == null) { UpdateStatus(); UpdateCommandStates(); return; }
+                var rows = BuildArchiveRows(loc);
+                if (version == _loadVersion) ApplyRows(rows, null);
+                return;
+            }
+
+            StatusLeftText.Text = "正在加载...";
+            StatusRightText.Text = "";
+            StatusSelectedText.Text = "";
+            EmptyHint.Visibility = Visibility.Collapsed;
+            UpdateCommandStates();
+
+            string folder = loc.Folder;
+            Task.Run(() =>
+            {
+                string error;
+                var rows = BuildFolderRows(folder, out error);
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (version != _loadVersion) return;
+                    if (_loc.IsArchive || !string.Equals(_loc.Folder, folder, StringComparison.OrdinalIgnoreCase)) return;
+                    ApplyRows(rows, error);
+                }));
+            });
+        }
+
+        private List<FileRow> BuildArchiveRows(BrowserLocation loc)
+        {
+            var rows = new List<FileRow>();
+            if (!string.IsNullOrEmpty(loc.Inner))
+            {
+                rows.Add(new FileRow { Name = "..", IsParent = true, IsDirectory = true, TypeText = "文件夹", Icon = ShellIcons.FolderIcon });
+            }
+            var children = _listing.GetChildren(loc.Inner);
+            foreach (var e in children.OrderByDescending(x => x.IsDirectory).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                bool isArchiveChild = !e.IsDirectory && ArchiveTypes.IsArchive(e.Name);
+                rows.Add(new FileRow
+                {
+                    Name = e.Name,
+                    FullPath = e.FullPath,
+                    IsDirectory = e.IsDirectory,
+                    IsArchive = isArchiveChild,
+                    Size = e.Size,
+                    Modified = e.Modified,
+                    SizeText = e.IsDirectory ? "" : ProgressWindow.FormatBytes(e.Size),
+                    PackedText = e.IsDirectory ? "" : ProgressWindow.FormatBytes(e.PackedSize),
+                    TypeText = e.IsDirectory ? "文件夹" : (isArchiveChild ? ArchiveTypes.DisplayName(Path.GetExtension(e.Name)) : ShellIcons.TypeName(e.Name, false, Path.GetExtension(e.Name))),
+                    DateText = e.Modified.HasValue ? e.Modified.Value.ToString("yyyy/MM/dd HH:mm") : "",
+                    Icon = e.IsDirectory ? ShellIcons.FolderIcon : (isArchiveChild ? ShellIcons.ArchiveIcon : ShellIcons.ForFile(e.Name, false, Path.GetExtension(e.Name))),
+                    Entry = e
+                });
+            }
+            return rows;
+        }
+
+        private static List<FileRow> BuildFolderRows(string folder, out string error)
+        {
+            error = null;
             var rows = new List<FileRow>();
             try
             {
-                if (_loc.IsArchive)
+                string parent = Path.GetDirectoryName(folder.TrimEnd('\\'));
+                if (!string.IsNullOrEmpty(parent))
+                    rows.Add(new FileRow { Name = "..", IsParent = true, IsDirectory = true, TypeText = "文件夹", Icon = ShellIcons.FolderIcon });
+
+                var entries = new List<string>();
+                try { entries.AddRange(Directory.EnumerateFileSystemEntries(folder)); }
+                catch (UnauthorizedAccessException) { error = "没有权限访问该文件夹。"; }
+                catch (Exception ex) { error = "读取目录失败：\n" + ex.Message; }
+
+                foreach (string path in entries)
                 {
-                    if (_listing == null) return;
-                    if (!string.IsNullOrEmpty(_loc.Inner))
+                    try
                     {
-                        rows.Add(new FileRow { Name = "..", IsParent = true, IsDirectory = true, TypeText = "文件夹", Icon = ShellIcons.FolderIcon });
-                    }
-                    var children = _listing.GetChildren(_loc.Inner);
-                    foreach (var e in children.OrderByDescending(x => x.IsDirectory).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
-                    {
-                        bool isArchiveChild = !e.IsDirectory && ArchiveTypes.IsArchive(e.Name);
+                        bool isDir = Directory.Exists(path);
+                        string name = Path.GetFileName(path);
+                        DateTime mod;
+                        long size = 0;
+                        if (isDir)
+                        {
+                            mod = Directory.GetLastWriteTime(path);
+                        }
+                        else
+                        {
+                            var fi = new FileInfo(path);
+                            size = fi.Length;
+                            mod = fi.LastWriteTime;
+                        }
+                        bool isArc = !isDir && ArchiveTypes.IsArchive(path);
+                        string typeText;
+                        if (isDir) typeText = "文件夹";
+                        else if (isArc) typeText = ArchiveTypes.DisplayName(Path.GetExtension(path));
+                        else typeText = ShellIcons.TypeName(path, false);
                         rows.Add(new FileRow
                         {
-                            Name = e.Name,
-                            FullPath = e.FullPath,
-                            IsDirectory = e.IsDirectory,
-                            IsArchive = isArchiveChild,
-                            Size = e.Size,
-                            Modified = e.Modified,
-                            SizeText = e.IsDirectory ? "" : ProgressWindow.FormatBytes(e.Size),
-                            PackedText = e.IsDirectory ? "" : ProgressWindow.FormatBytes(e.PackedSize),
-                            TypeText = e.IsDirectory ? "文件夹" : (isArchiveChild ? ArchiveTypes.DisplayName(Path.GetExtension(e.Name)) : ShellIcons.TypeName(e.Name, false, Path.GetExtension(e.Name))),
-                            DateText = e.Modified.HasValue ? e.Modified.Value.ToString("yyyy/MM/dd HH:mm") : "",
-                            Icon = e.IsDirectory ? ShellIcons.FolderIcon : (isArchiveChild ? ShellIcons.ArchiveIcon : ShellIcons.ForFile(e.Name, false, Path.GetExtension(e.Name))),
-                            Entry = e
+                            Name = name,
+                            FullPath = path,
+                            IsDirectory = isDir,
+                            IsArchive = isArc,
+                            Size = size,
+                            Modified = mod,
+                            SizeText = isDir ? "" : ProgressWindow.FormatBytes(size),
+                            PackedText = "",
+                            TypeText = typeText,
+                            DateText = mod.ToString("yyyy/MM/dd HH:mm"),
+                            Icon = isDir ? ShellIcons.FolderIcon : (isArc ? ShellIcons.ArchiveIcon : ShellIcons.ForFile(path, false))
                         });
                     }
-                }
-                else
-                {
-                    string folder = _loc.Folder;
-                    string parent = Path.GetDirectoryName(folder.TrimEnd('\\'));
-                    if (!string.IsNullOrEmpty(parent))
-                        rows.Add(new FileRow { Name = "..", IsParent = true, IsDirectory = true, TypeText = "文件夹", Icon = ShellIcons.FolderIcon });
-
-                    var entries = new List<string>();
-                    try { entries.AddRange(Directory.EnumerateFileSystemEntries(folder)); }
-                    catch (UnauthorizedAccessException) { MessageBox.Show(this, "没有权限访问该文件夹。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning); }
-                    foreach (string path in entries)
-                    {
-                        try
-                        {
-                            bool isDir = Directory.Exists(path);
-                            string name = Path.GetFileName(path);
-                            DateTime mod;
-                            long size = 0;
-                            if (isDir)
-                            {
-                                mod = Directory.GetLastWriteTime(path);
-                            }
-                            else
-                            {
-                                var fi = new FileInfo(path);
-                                size = fi.Length;
-                                mod = fi.LastWriteTime;
-                            }
-                            bool isArc = !isDir && ArchiveTypes.IsArchive(path);
-                            string typeText;
-                            if (isDir) typeText = "文件夹";
-                            else if (isArc) typeText = ArchiveTypes.DisplayName(Path.GetExtension(path));
-                            else typeText = ShellIcons.TypeName(path, false);
-                            rows.Add(new FileRow
-                            {
-                                Name = name,
-                                FullPath = path,
-                                IsDirectory = isDir,
-                                IsArchive = isArc,
-                                Size = size,
-                                Modified = mod,
-                                SizeText = isDir ? "" : ProgressWindow.FormatBytes(size),
-                                PackedText = "",
-                                TypeText = typeText,
-                                DateText = mod.ToString("yyyy/MM/dd HH:mm"),
-                                Icon = isDir ? ShellIcons.FolderIcon : (isArc ? ShellIcons.ArchiveIcon : ShellIcons.ForFile(path, false))
-                            });
-                        }
-                        catch { }
-                    }
-                    // 文件夹在前，其余按名称排序；.. 始终置顶
-                    var ordered = rows.Where(r => r.IsParent)
-                        .Concat(rows.Where(r => !r.IsParent && r.IsDirectory).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
-                        .Concat(rows.Where(r => !r.IsParent && !r.IsDirectory).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
-                        .ToList();
-                    rows = ordered;
+                    catch { }
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "读取目录失败：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (string.IsNullOrEmpty(error)) error = "读取目录失败：\n" + ex.Message;
             }
+            // 文件夹在前，其余按名称排序；.. 始终置顶
+            return rows.Where(r => r.IsParent)
+                .Concat(rows.Where(r => !r.IsParent && r.IsDirectory).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+                .Concat(rows.Where(r => !r.IsParent && !r.IsDirectory).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+                .ToList();
+        }
 
-            _rows = rows;
+        private void ApplyRows(List<FileRow> rows, string error)
+        {
+            _rows = rows ?? new List<FileRow>();
+            if (!string.IsNullOrEmpty(error))
+                MessageBox.Show(this, error, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
             _suppressAddress = true;
             FileListView.ItemsSource = null;
-            FileListView.ItemsSource = rows;
+            FileListView.ItemsSource = _rows;
             _suppressAddress = false;
             ApplyLocationToUi();
             UpdateStatus();
             UpdateCommandStates();
+            string pending = _pendingSelectPath;
+            if (!string.IsNullOrEmpty(pending))
+            {
+                _pendingSelectPath = null;
+                SelectRowByPath(pending);
+            }
         }
 
         private void ApplyLocationToUi()
@@ -418,11 +477,18 @@ namespace SimpleZip
 
         private void SelectRowByPath(string path)
         {
+            if (string.IsNullOrEmpty(path)) return;
             var row = _rows.FirstOrDefault(r => !r.IsParent && string.Equals(r.FullPath, path, StringComparison.OrdinalIgnoreCase));
             if (row != null)
             {
+                _pendingSelectPath = null;
                 FileListView.SelectedItem = row;
                 FileListView.ScrollIntoView(row);
+            }
+            else
+            {
+                // 目录仍在后台加载时暂存，加载完成后再选中
+                _pendingSelectPath = path;
             }
         }
 
@@ -872,7 +938,7 @@ namespace SimpleZip
         /// <summary>设置窗口修改后立即同步主窗口。</summary>
         public void RefreshFromSettings()
         {
-            ThemeManager.Apply(Settings.Theme, true);
+            ThemeManager.Apply(Settings.Theme);
             UpdateMenuChecks();
             ApplyWindowChrome();
             RefreshList();
@@ -882,7 +948,7 @@ namespace SimpleZip
         {
             string theme = (sender as MenuItem)?.Tag as string ?? "light";
             Settings.Theme = theme;
-            ThemeManager.Apply(Settings.Theme, true);
+            ThemeManager.Apply(Settings.Theme);
             UpdateMenuChecks();
             ApplyWindowChrome();
         }
@@ -902,7 +968,7 @@ namespace SimpleZip
                 "基于 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展的 WPF Fluent 界面压缩软件。\n" +
                 "压缩/解压核心：7z.dll / 7z.exe\n" +
                 "右键菜单扩展：7-zip.dll\n" +
-                "界面框架：WPF (.NET Framework 4.6.2) + WPF-UI 4.3\n\n" +
+                "界面框架：WPF (.NET Framework 4.6.2)\n\n" +
                 "授权：GNU LGPL v2.1+（详见 License.txt）",
                 "关于简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
         }

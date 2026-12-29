@@ -34,19 +34,10 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 $copies = @(
     @{ Src = Join-Path $bin 'SimpleZip.exe'; Dest = 'SimpleZip.exe' },
     @{ Src = Join-Path $bin 'SimpleZip.exe.config'; Dest = 'SimpleZip.exe.config' },
-    @{ Src = Join-Path $bin 'Wpf.Ui.dll'; Dest = 'Wpf.Ui.dll' },
-    @{ Src = Join-Path $bin 'Wpf.Ui.Abstractions.dll'; Dest = 'Wpf.Ui.Abstractions.dll' },
-    @{ Src = Join-Path $bin 'System.Buffers.dll'; Dest = 'System.Buffers.dll' },
-    @{ Src = Join-Path $bin 'System.Memory.dll'; Dest = 'System.Memory.dll' },
-    @{ Src = Join-Path $bin 'System.Numerics.Vectors.dll'; Dest = 'System.Numerics.Vectors.dll' },
-    @{ Src = Join-Path $bin 'System.Runtime.CompilerServices.Unsafe.dll'; Dest = 'System.Runtime.CompilerServices.Unsafe.dll' },
-    @{ Src = Join-Path $bin 'System.ValueTuple.dll'; Dest = 'System.ValueTuple.dll' },
     @{ Src = Join-Path $root 'engine\7z.dll'; Dest = '7z.dll' },
     @{ Src = Join-Path $root 'engine\7z.exe'; Dest = '7z.exe' },
     @{ Src = Join-Path $root 'engine\7-zip.dll'; Dest = '7-zip.dll' },
     @{ Src = Join-Path $root 'assets\License.txt'; Dest = 'License.txt' },
-    @{ Src = Join-Path $root 'assets\WPF-UI-LICENSE.txt'; Dest = 'WPF-UI-LICENSE.txt' },
-    @{ Src = Join-Path $root 'assets\WPF-UI-ThirdPartyNotices.txt'; Dest = 'WPF-UI-ThirdPartyNotices.txt' },
     @{ Src = Join-Path $root 'docs\Release-README.txt'; Dest = 'README.txt' }
 )
 foreach ($c in $copies) {

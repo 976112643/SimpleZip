@@ -73,7 +73,7 @@ namespace SimpleZip
             if (_loading) return;
             string theme = Tag(ThemeCombo) ?? "light";
             Settings.Theme = theme;
-            ThemeManager.Apply(Settings.Theme, true);
+            ThemeManager.Apply(Settings.Theme);
             NotifyOwner();
         }
 

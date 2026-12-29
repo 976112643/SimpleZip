@@ -2,7 +2,7 @@
 ====================================
 
 基于 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展的 Windows 压缩软件。
-界面采用 WPF（.NET Framework 4.6.2）+ WPF-UI 4.3 实现，Win11 Fluent 2 风格、
+界面采用 WPF（.NET Framework 4.6.2）原生实现，Win11 Fluent 2 风格、
 冷青强调色、默认简体中文，支持浅色、深色与跟随系统主题，压缩包使用默认图标。
 
 系统要求
@@ -21,6 +21,8 @@
 2. 安装器自动写入 24 个压缩包扩展名关联与 7-zip.dll 原生 Shell 扩展，
    清理 HKCU\Software\Classes 下旧的同名覆盖注册，并在注册成功后重启
    资源管理器，右键菜单、多选压缩与压缩包双击关联立即可用，无需手动运行命令。
+   安装完成后会调用 .NET NGen 预编译本机映像，减少首次启动的 JIT 延迟。
+   在 Windows 10/11 资源管理器中，“简单压缩”父项及子菜单项均显示彩书图标。
 3. 安装器自动创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）。
 4. 安装器会写入默认主题：HKCU\Software\SimpleZip\Theme = light（字符串）；
    已有用户设置不覆盖。
@@ -47,16 +49,12 @@
 --------
 SimpleZip.exe                         主程序（WPF 界面）
 SimpleZip.exe.config                  .NET Framework 启动配置
-Wpf.Ui.dll / Wpf.Ui.Abstractions.dll  WPF-UI 4.3 界面控件库
-System.*.dll                          WPF-UI 的 .NET Framework 运行依赖
 7z.dll                                7-Zip 26.06 编解码引擎
 7z.exe                                7-Zip 命令行引擎（压缩/解压/测试任务）
 7-zip.dll                             原生资源管理器 Shell 扩展
 Lang\zh-cn.txt                        简体中文语言文件
 icons\style1.ico                      默认压缩包图标
 License.txt                           7-Zip LGPL 许可文本
-WPF-UI-LICENSE.txt                    WPF-UI MIT 许可文本
-WPF-UI-ThirdPartyNotices.txt          WPF-UI 第三方声明
 README.txt                            本说明
 
 主要功能
@@ -76,7 +74,7 @@ README.txt                            本说明
 - 进度窗口：大号百分比、已处理/总大小、圆角进度条、速度、已用时间、剩余时间、
   当前文件；支持暂停/继续与取消；完成后可打开文件夹。
 - 资源管理器集成：
-  · 右键文件/文件夹（含多选混合选择）“简单压缩”子菜单
+  · 右键文件/文件夹（含多选混合选择）“简单压缩”子菜单，父项与子项均显示彩书图标
   · “添加到压缩包...”打开新的 WPF 压缩对话框，多个选中项会压成一个包
   · “添加到 <名称>.7z / .zip”一步生成一个包
   · 右键压缩包“用简单压缩打开”“解压到指定文件夹...”“解压到当前文件夹”等
@@ -121,5 +119,4 @@ SimpleZip.exe 支持按扩展传入的参数运行：
 ----
 本程序基于 Igor Pavlov 的 7-Zip 26.06（GNU LGPL v2.1+，含 unRAR restriction）。
 修改后的 7-Zip 对应源码位于本仓库 7zip 目录；二进制随包附带 License.txt。
-WPF-UI 4.3 基于 MIT 许可（详见 WPF-UI-LICENSE.txt / ThirdPartyNotices）。
 “简单压缩 / SimpleZip”为本项目名称，与原 7-Zip 作者无关。
