@@ -42,8 +42,12 @@
   弹出中文确认框；解压到指定文件夹或“包名”专用文件夹不触发条目确认。
   压缩包炸弹拦截保留：解压后超过 20 GB，或超过 4 GB 且压缩比高于 100:1 时弹出确认；
   确认框与主窗口/对话框均自动置前显示。
-- 进度窗口：百分比、已处理/总量、速度、耗时、剩余时间、当前文件；暂停/继续与取消；
-  成功完成后自动关闭并返回主窗口；失败或取消时保留窗口显示原因。
+- 进度窗口：读取 7-Zip `-bsp1` 真实百分比并同步到进度条与百分比文字（压缩/解压/测试），
+  同时显示已处理/总量、速度、耗时、剩余时间、当前文件；暂停/继续与取消；
+  成功时进度到达 100% 后自动关闭并返回主窗口；失败或取消时保留窗口显示原因。
+- 完成后自动定位并选中目标：右键/命令行压缩或解压成功后，用资源管理器定位并选中生成的压缩包、
+  解压出的目标文件夹或根条目（“解压到当前文件夹”仅一个根条目时选中该条目，多条目时选中首个新增项）；
+  主窗口内操作完成后在文件列表中刷新并选中目标；完成后主界面窗口自动关闭。
 - 资源管理器集成：右键 `简单压缩` 子菜单（末尾为 `指定格式打开` 二级菜单，不含邮件压缩项）；
   父项与子项均使用彩书菜单图标（`MenuLogo.bmp` 取自 `app.ico`）；
   解压与测试相关菜单仅在选中单个压缩包时显示（解压到指定文件夹/当前文件夹/`包名`文件夹、测试压缩包），
@@ -57,7 +61,11 @@
   Shell 侧等待事件带超时保护。
 - 压缩包图标固定使用默认样式，关联 ProgID 的 DefaultIcon 在安装、修复时均指向默认图标。
 - 设置窗口：外观（浅色/深色/跟随系统）、压缩默认格式与等级、解压默认覆盖策略与默认解压位置、
-  文件关联与右键菜单状态/修复、关于；工具菜单与主题子菜单同步提供入口。
+  文件关联与右键菜单状态/修复；关于页显示运行日志路径并提供“打开日志目录”。
+- 运行日志：统一写入 `%LOCALAPPDATA%\SimpleZip\logs\simplezip.log`，单文件上限 2 MB、
+  保留当前与最近 2 份备份；记录启动环境、Shell 共享内存与事件交接、确认框触发原因与选择、
+  7-Zip 参数/退出码/进度、异常完整堆栈与全局未处理异常；密码参数自动脱敏；多进程并发安全写入。
+- 弹窗统一通过安全入口显示：命令行/Shell 无主窗口路径与错误处理路径均不会因 owner 为空抛出异常。
 - 24 个扩展名：`7z zip rar tar gz tgz bz2 tbz tbz2 xz txz cab iso wim lzh arj cpio deb rpm vhd vhdx dmg msi 001`。
 
 ## 系统要求
@@ -78,6 +86,21 @@ pwsh -File scripts\build.ps1
 `7z.dll`、`7-zip.dll`、`Lang`、`icons`、许可与 README）→ 生成便携 zip → 编译安装器 →
 生成 `release\SHA256SUMS.txt`。可选参数：`-NoInstaller`、`-SkipBuild`。
 
+### 回归测试
+
+交付前在仓库根目录运行真实端到端回归（自动通过 Windows PowerShell 5.1 + UIAutomation 执行）：
+
+```powershell
+pwsh -NoProfile -File scripts\regression.ps1
+```
+
+脚本会编译 `scripts\tools\ShellExtTest.cpp`，通过真实 Shell 扩展 `IContextMenu::InvokeCommand`
+覆盖菜单规则、解压到当前文件夹/包名文件夹/指定文件夹、确认框取消/继续、测试、CRC SHA、
+压缩、同名冲突与错误 owner 路径、日志与密码脱敏、真实进度条递增、资源管理器定位选中、
+主窗口内压缩/解压后的刷新与选中；结束时自动清理临时目录与测试打开的资源管理器窗口。
+可用 `-AppDir <目录>` 指定被测发布目录（默认 `release\SimpleZip`），`-KeepTemp` 保留现场，
+`-SkipProgress` 跳过耗时的大文件进度用例。
+
 菜单位图与 Shell 图标由 `python tools\make_icons.py` 从 `src\SimpleZip\Assets\app.ico`
 生成 `7zip\CPP\7zip\UI\Explorer\SimpleZip.ico` 与 16x16 32bpp `MenuLogo.bmp`；
 重新编译 `7-zip.dll` 后同步到 `engine\7-zip.dll`，再运行上述打包脚本。
@@ -92,7 +115,8 @@ src\SimpleZip\         WPF 工程（界面、对话框、服务、资源）
   Services\            7z 引擎调用、任务进度、Shell 扩展参数解析、关联与图标、设置
 engine\                7z.exe / 7z.dll / 7-zip.dll
 install\SimpleZip.iss  Inno Setup 安装脚本
-scripts\               build.ps1 / install.ps1
+scripts\               build.ps1 / install.ps1 / regression.ps1（交付前必跑端到端回归）
+scripts\tools\         ShellExtTest.cpp（真实 Shell 扩展上下文菜单调用工具）
 tools\                 make_icons.py（由 app.ico 生成菜单位图与 Shell 图标资源）
 assets\                应用图标、语言文件、许可文本
 docs\Release-README.txt 随安装包发布的最终用户说明

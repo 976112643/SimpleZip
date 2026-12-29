@@ -618,6 +618,7 @@ namespace SimpleZip
                         NavigateFolder(dir, true);
                     else RefreshList();
                     SelectRowByPath(created);
+                    Logger.Info("主窗口压缩完成选中: archive=[" + created + "]");
                 }
                 else if (res != null && res.Success) RefreshList();
             }
@@ -641,9 +642,64 @@ namespace SimpleZip
             var dlg = new ExtractDialog(targets) { Owner = this };
             if (dlg.ShowDialog() == true && dlg.ResultOptions != null)
             {
-                JobRunner.RunExtract(this, dlg.ResultOptions);
-                if (!_loc.IsArchive) RefreshList();
+                var opt = dlg.ResultOptions;
+                var res = JobRunner.RunExtract(this, opt);
+                if (res != null && res.Success)
+                {
+                    try { SelectAfterExtractInMain(opt); }
+                    catch (Exception ex) { Logger.Error("主窗口解压完成后定位目标失败", ex); }
+                }
+                else if (!_loc.IsArchive) RefreshList();
             }
+        }
+
+        /// <summary>主窗口内解压完成后刷新列表并选中目标：目标目录/新生成的单个根文件夹或首个新增条目。</summary>
+        private void SelectAfterExtractInMain(ExtractOptions opt)
+        {
+            string target = opt == null ? null : opt.OutputFolder;
+            if (string.IsNullOrEmpty(target))
+            {
+                if (!_loc.IsArchive) RefreshList();
+                return;
+            }
+            string fullTarget;
+            try { fullTarget = Path.GetFullPath(target).TrimEnd('\\'); }
+            catch { fullTarget = target.TrimEnd('\\'); }
+            if (!Directory.Exists(fullTarget))
+            {
+                if (!_loc.IsArchive) RefreshList();
+                return;
+            }
+            if (!_loc.IsArchive)
+            {
+                string current = (_loc.Folder ?? "").TrimEnd('\\');
+                if (string.Equals(current, fullTarget, StringComparison.OrdinalIgnoreCase))
+                {
+                    // 解压到当前文件夹：刷新后选中单一根文件夹/文件，或首个新增根条目
+                    RefreshList();
+                    string sel = ShellCli.ResolveExtractSelection(opt.Archives, fullTarget, true);
+                    if (!string.IsNullOrEmpty(sel) && !string.Equals(sel.TrimEnd('\\'), fullTarget, StringComparison.OrdinalIgnoreCase))
+                        SelectRowByPath(sel);
+                    Logger.Info("主窗口解压完成选中: current=[" + fullTarget + "] selection=[" + (sel ?? "") + "]");
+                    return;
+                }
+                string parent = null;
+                try { parent = Path.GetDirectoryName(fullTarget); } catch { }
+                if (!string.IsNullOrEmpty(parent) && string.Equals(parent.TrimEnd('\\'), current, StringComparison.OrdinalIgnoreCase))
+                {
+                    // 解压到当前目录下的专用目标文件夹：选中该文件夹
+                    RefreshList();
+                    SelectRowByPath(fullTarget);
+                    Logger.Info("主窗口解压完成选中: targetFolder=[" + fullTarget + "]");
+                    return;
+                }
+            }
+            // 目标目录在其他位置（或当前正在浏览压缩包内部）：切换到目标目录并选中其中目标
+            NavigateFolder(fullTarget, true);
+            string innerSel = ShellCli.ResolveExtractSelection(opt.Archives, fullTarget, true);
+            if (!string.IsNullOrEmpty(innerSel) && !string.Equals(innerSel.TrimEnd('\\'), fullTarget, StringComparison.OrdinalIgnoreCase))
+                SelectRowByPath(innerSel);
+            Logger.Info("主窗口解压完成定位: folder=[" + fullTarget + "] selection=[" + (innerSel ?? "") + "]");
         }
 
         private void TestButton_Click(object sender, RoutedEventArgs e)

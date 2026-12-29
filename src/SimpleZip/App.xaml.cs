@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -13,9 +14,13 @@ namespace SimpleZip
     {
         protected override void OnStartup(StartupEventArgs e)
         {
-            base.OnStartup(e);
+            try { Logger.Init(e.Args ?? new string[0]); } catch { }
+            AppDomain.CurrentDomain.UnhandledException += AppDomain_UnhandledException;
+            TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
             DispatcherUnhandledException += App_DispatcherUnhandledException;
+            base.OnStartup(e);
             string[] args = ShellCli.NormalizeShellArgs(e.Args ?? new string[0]);
+            Logger.Info("规范化参数=[" + Logger.Redact(string.Join(" ", args.Select(a => "\"" + (a ?? "") + "\""))) + "]");
             // Shell 扩展在 InvokeCommand 中等待命名事件；shell 命令必须在任何界面/主题/探测之前
             // 读取 -i# / -ai# 共享内存并 SetEvent，否则 Explorer 调用线程会被阻塞。
             if (ShellCli.LooksLikeShellCommand(args)) ShellCli.PreReadSharedMaps(args);
@@ -23,10 +28,12 @@ namespace SimpleZip
             ThemeManager.Apply(Settings.Theme);
             if (args.Length == 0)
             {
+                Logger.Info("启动分支: 主窗口");
                 ShowMain(null);
                 return;
             }
             string first = args[0].Trim();
+            Logger.Info("启动分支: " + first);
             try
             {
                 switch (first.ToLowerInvariant())
@@ -38,6 +45,7 @@ namespace SimpleZip
                             string verifyError;
                             if (!AssocManager.VerifyRegistration(out verifyError))
                             {
+                                Logger.Error("注册关联校验失败: " + (verifyError ?? "校验失败"));
                                 try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-register-error.txt"), verifyError ?? "校验失败"); } catch { }
                                 return 3;
                             }
@@ -74,10 +82,12 @@ namespace SimpleZip
                                 new SettingsWindow();
                                 new ConfirmDialog("测试", "测试");
                                 win.Close();
+                                Logger.Info("自检完成");
                                 Shutdown(0);
                             }
                             catch (Exception ex)
                             {
+                                Logger.Error("自检失败", ex);
                                 try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-selftest.log"), ex.ToString()); } catch { }
                                 Shutdown(1);
                             }
@@ -87,6 +97,7 @@ namespace SimpleZip
             }
             catch (Exception ex)
             {
+                Logger.Error("初始化失败: " + first, ex);
                 ShowFatal("初始化失败：" + ex.Message);
                 Shutdown(1);
                 return;
@@ -100,16 +111,18 @@ namespace SimpleZip
                     try { code = await ShellCli.RunAsync(args); }
                     catch (Exception ex)
                     {
+                        Logger.Error("Shell 命令未处理异常", ex);
                         if (JobRunner.Headless)
                         {
                             try { Console.Error.WriteLine("操作失败：" + ex.Message); } catch { }
                         }
                         else
                         {
-                            MessageBox.Show("操作失败：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+                            UiDialogs.Show(null, "操作失败：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
                         }
                         code = 1;
                     }
+                    Logger.Info("Shell 命令结束: exitCode=" + code);
                     Shutdown(code);
                 }));
                 return;
@@ -135,13 +148,15 @@ namespace SimpleZip
                     using (var p = Process.Start(psi))
                     {
                         p.WaitForExit();
+                        Logger.Info("管理员子进程结束: exitCode=" + p.ExitCode + " args=" + Logger.Redact(argLine));
                         Shutdown(p.ExitCode);
                         return;
                     }
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(
+                    Logger.Error("请求管理员权限失败", ex);
+                    UiDialogs.Show(null,
                         "此操作需要管理员权限。\n\n未能获得提升权限：" + ex.Message +
                         "\n\n请右键单击 SimpleZip.exe 选择“以管理员身份运行”，或重新运行安装程序并在安装器中勾选“修复关联与右键菜单”。\n\n" +
                         "如果问题持续，请确认当前账户具有管理员权限并允许 UAC 提示。",
@@ -151,6 +166,7 @@ namespace SimpleZip
                 }
             }
             int code = action();
+            Logger.Info("管理操作结束: code=" + code);
             Shutdown(code);
         }
 
@@ -166,18 +182,40 @@ namespace SimpleZip
         private void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
             e.Handled = true;
+            try { Logger.Error("DispatcherUnhandledException: " + e.Exception.Message, e.Exception); } catch { }
             try
             {
-                File.AppendAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-error.log"),
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + e.Exception + "\r\n");
+                if (JobRunner.Headless)
+                {
+                    try { Console.Error.WriteLine("程序错误：" + e.Exception); } catch { }
+                    return;
+                }
+                UiDialogs.Show(MainWindow, "程序遇到错误：\n" + e.Exception.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             catch { }
-            MessageBox.Show("程序遇到错误：\n" + e.Exception.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        private void AppDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            try
+            {
+                var ex = e.ExceptionObject as Exception;
+                if (ex == null) ex = new Exception("AppDomain 未处理异常: " + (e.ExceptionObject == null ? "null" : e.ExceptionObject.ToString()));
+                Logger.Error("AppDomain.UnhandledException IsTerminating=" + e.IsTerminating, ex);
+            }
+            catch { }
+        }
+
+        private void TaskScheduler_UnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs e)
+        {
+            try { Logger.Error("TaskScheduler.UnobservedTaskException", e.Exception); } catch { }
+            try { e.SetObserved(); } catch { }
         }
 
         private static void ShowFatal(string msg)
         {
-            MessageBox.Show(msg, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+            try { Logger.Error("致命错误: " + msg); } catch { }
+            UiDialogs.Show(null, msg, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 }

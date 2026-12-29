@@ -19,7 +19,22 @@ namespace SimpleZip
             SelectByTag(OverwriteCombo, Settings.ExtractOverwrite, 0);
             SelectByTag(FolderModeCombo, Settings.ExtractFolderMode, 0);
             NavList.SelectedIndex = 0;
+            try
+            {
+                LogPathText.Text = "日志目录：" + Logger.LogDirectory + "\n日志文件：" + Logger.LogPath + "（单文件上限 2 MB，保留当前 + 2 份历史）";
+            }
+            catch { LogPathText.Text = "日志路径不可用"; }
             _loading = false;
+        }
+
+        private void OpenLogButton_Click(object sender, RoutedEventArgs e)
+        {
+            try { Logger.OpenLogFolder(); }
+            catch (Exception ex)
+            {
+                Logger.Error("打开日志目录失败", ex);
+                UiDialogs.Show(this, "无法打开日志目录：" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private static void SelectByTag(ComboBox combo, string tag, int fallbackIndex)

@@ -161,8 +161,8 @@ namespace SimpleZip
                 SpeedText.Text = "—";
                 RemainText.Text = "0 秒";
                 WindowTitleText.Text = "已完成 - 简单压缩";
-                // 任务成功后自动关闭进度窗口，主窗口继续刷新，不再停留在模态窗口
-                CloseSafely();
+                // 先让界面显示 100%，短暂延迟后自动关闭进度窗口，避免模态窗口停留
+                CloseAfterSuccess();
                 return;
             }
             else if (res.Cancelled)
@@ -182,6 +182,12 @@ namespace SimpleZip
                 OpenFolderButton.Visibility = Visibility.Collapsed;
             }
             if (_closingByUser) CloseSafely();
+        }
+
+        private async void CloseAfterSuccess()
+        {
+            try { await System.Threading.Tasks.Task.Delay(220); } catch { }
+            CloseSafely();
         }
 
         private void CloseSafely()

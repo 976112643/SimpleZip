@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -22,23 +23,71 @@ namespace SimpleZip.Services
             return job.Result ?? new JobResult { Success = false, Error = "任务未返回结果" };
         }
 
+        private static void LogResult(string op, JobResult r, Stopwatch sw)
+        {
+            try
+            {
+                r = r ?? new JobResult { Success = false, Error = "无结果" };
+                string line = op + " 结束: success=" + r.Success + " cancelled=" + r.Cancelled +
+                              " exitCode=" + r.ExitCode + " elapsed_ms=" + sw.ElapsedMilliseconds +
+                              (string.IsNullOrEmpty(r.Error) ? "" : " error=" + r.Error);
+                if (!r.Success && !r.Cancelled) Logger.Error(line);
+                else Logger.Info(line);
+            }
+            catch { }
+        }
+
         public static JobResult RunCompress(Window owner, CompressOptions options)
         {
-            var prepared = SevenZip.PrepareCompress(options);
-            if (Headless)
-                return RunHeadless(prepared.Steps, prepared.TotalBytes, prepared.CleanupTemp, prepared.WorkingDirectory);
-            string archiveName = Path.GetFileName(options.ArchivePath);
-            var win = new ProgressWindow("正在压缩 " + archiveName, "正在添加到压缩包...",
-                prepared.Steps, prepared.TotalBytes, prepared.CleanupTemp,
-                Path.GetDirectoryName(options.ArchivePath), true, prepared.WorkingDirectory);
-            if (owner != null && owner.IsLoaded) win.Owner = owner;
-            win.WindowStartupLocation = owner != null && owner.IsLoaded ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
-            win.ShowDialog();
-            return win.Result;
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                Logger.Info("压缩请求: archive=" + options.ArchivePath + " format=" + options.Format + " level=" + options.Level +
+                            " update=" + options.UpdateMode + " inputs=" + (options.Inputs == null ? 0 : options.Inputs.Count) +
+                            " [" + string.Join(" | ", options.Inputs ?? new List<string>()) + "] password=" +
+                            (string.IsNullOrEmpty(options.Password) ? "无" : "已设置") + " headless=" + Headless);
+            }
+            catch { }
+            JobResult result;
+            try
+            {
+                var prepared = SevenZip.PrepareCompress(options);
+                if (Headless)
+                {
+                    result = RunHeadless(prepared.Steps, prepared.TotalBytes, prepared.CleanupTemp, prepared.WorkingDirectory);
+                    LogResult("压缩任务(Headless)", result, sw);
+                    return result;
+                }
+                string archiveName = Path.GetFileName(options.ArchivePath);
+                var win = new ProgressWindow("正在压缩 " + archiveName, "正在添加到压缩包...",
+                    prepared.Steps, prepared.TotalBytes, prepared.CleanupTemp,
+                    Path.GetDirectoryName(options.ArchivePath), true, prepared.WorkingDirectory);
+                if (owner != null && owner.IsLoaded) win.Owner = owner;
+                win.WindowStartupLocation = owner != null && owner.IsLoaded ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+                win.ShowDialog();
+                result = win.Result;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("压缩任务异常: archive=" + (options == null ? "" : options.ArchivePath), ex);
+                throw;
+            }
+            LogResult("压缩任务", result, sw);
+            return result;
         }
 
         public static JobResult RunExtract(Window owner, ExtractOptions options)
         {
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                Logger.Info("解压请求: archives=" + (options.Archives == null ? 0 : options.Archives.Count) +
+                            " [" + string.Join(" | ", options.Archives ?? new List<string>()) + "] output=[" + options.OutputFolder +
+                            "] overwrite=" + options.Overwrite + " keepPaths=" + options.KeepPaths +
+                            " openFolderAfter=" + options.OpenFolderAfter + " password=" +
+                            (string.IsNullOrEmpty(options.Password) ? "无" : "已设置") + " headless=" + Headless);
+            }
+            catch { }
             try
             {
                 if (!string.IsNullOrEmpty(options.OutputFolder) && !Directory.Exists(options.OutputFolder))
@@ -46,9 +95,12 @@ namespace SimpleZip.Services
             }
             catch (Exception ex)
             {
+                Logger.Error("创建目标文件夹失败: output=[" + options.OutputFolder + "]", ex);
                 if (!Headless)
-                    MessageBox.Show(owner, "无法创建目标文件夹：\n" + ex.Message, "解压", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return new JobResult { Success = false, Error = ex.Message };
+                    UiDialogs.Show(owner, "无法创建目标文件夹：\n" + ex.Message, "解压", MessageBoxButton.OK, MessageBoxImage.Warning);
+                var failed = new JobResult { Success = false, Error = ex.Message };
+                LogResult("解压任务", failed, sw);
+                return failed;
             }
             OverwritePolicy effective = options.Overwrite;
             if (effective == OverwritePolicy.Ask)
@@ -56,16 +108,24 @@ namespace SimpleZip.Services
                 if (Headless)
                 {
                     effective = OverwritePolicy.OverwriteAll;
+                    Logger.Info("同名冲突策略: Headless 自动覆盖");
                 }
                 else
                 {
                     int conflicts = CountConflicts(options);
                     if (conflicts > 0)
                     {
-                        var r = MessageBox.Show(owner ?? Application.Current.MainWindow,
+                        Logger.Info("目标文件夹存在同名冲突: count=" + conflicts + " (达到 20 时前端截断)，显示覆盖询问框");
+                        var r = UiDialogs.Show(owner,
                             string.Format("目标文件夹中已存在 {0} 个同名文件或文件夹。\n\n选择“是”覆盖全部，选择“否”跳过已存在的文件，选择“取消”停止解压。", conflicts),
                             "解压 - 文件已存在", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                        if (r == MessageBoxResult.Cancel) return new JobResult { Success = false, Cancelled = true };
+                        Logger.Info("用户冲突选择: " + r);
+                        if (r == MessageBoxResult.Cancel)
+                        {
+                            var cancelled = new JobResult { Success = false, Cancelled = true };
+                            LogResult("解压任务", cancelled, sw);
+                            return cancelled;
+                        }
                         effective = r == MessageBoxResult.Yes ? OverwritePolicy.OverwriteAll : OverwritePolicy.SkipExisting;
                     }
                     else effective = OverwritePolicy.OverwriteAll;
@@ -83,18 +143,35 @@ namespace SimpleZip.Services
             }
             string firstName = Path.GetFileName(options.Archives.FirstOrDefault() ?? "压缩包");
             string openFolder = options.OpenFolderAfter ? options.OutputFolder : null;
-            if (Headless)
-                return RunHeadless(steps, total, null, null);
-            var win = new ProgressWindow("正在解压 " + firstName, "正在解压到 " + options.OutputFolder,
-                steps, total, null, openFolder, true, null);
-            if (owner != null && owner.IsLoaded) win.Owner = owner;
-            win.WindowStartupLocation = owner != null && owner.IsLoaded ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
-            win.ShowDialog();
-            return win.Result;
+            JobResult result;
+            try
+            {
+                if (Headless)
+                {
+                    result = RunHeadless(steps, total, null, null);
+                    LogResult("解压任务(Headless)", result, sw);
+                    return result;
+                }
+                var win = new ProgressWindow("正在解压 " + firstName, "正在解压到 " + options.OutputFolder,
+                    steps, total, null, openFolder, true, null);
+                if (owner != null && owner.IsLoaded) win.Owner = owner;
+                win.WindowStartupLocation = owner != null && owner.IsLoaded ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+                win.ShowDialog();
+                result = win.Result;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("解压任务异常: archives=[" + string.Join(" | ", options.Archives ?? new List<string>()) + "] output=[" + options.OutputFolder + "]", ex);
+                throw;
+            }
+            LogResult("解压任务", result, sw);
+            return result;
         }
 
         public static JobResult RunTest(Window owner, List<string> archives)
         {
+            var sw = Stopwatch.StartNew();
+            try { Logger.Info("测试请求: archives=[" + string.Join(" | ", archives ?? new List<string>()) + "] headless=" + Headless); } catch { }
             var steps = new List<string>();
             long total = 0;
             foreach (string arc in archives)
@@ -111,14 +188,29 @@ namespace SimpleZip.Services
                 }
             }
             string name = Path.GetFileName(archives.FirstOrDefault() ?? "压缩包");
-            if (Headless)
-                return RunHeadless(steps, total, null, null);
-            var win = new ProgressWindow("正在测试 " + name, "正在校验压缩包完整性...", steps, total, null,
-                Path.GetDirectoryName(archives.FirstOrDefault() ?? ""), true, null);
-            if (owner != null && owner.IsLoaded) win.Owner = owner;
-            win.WindowStartupLocation = owner != null && owner.IsLoaded ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
-            win.ShowDialog();
-            return win.Result;
+            JobResult result;
+            try
+            {
+                if (Headless)
+                {
+                    result = RunHeadless(steps, total, null, null);
+                    LogResult("测试任务(Headless)", result, sw);
+                    return result;
+                }
+                var win = new ProgressWindow("正在测试 " + name, "正在校验压缩包完整性...", steps, total, null,
+                    Path.GetDirectoryName(archives.FirstOrDefault() ?? ""), true, null);
+                if (owner != null && owner.IsLoaded) win.Owner = owner;
+                win.WindowStartupLocation = owner != null && owner.IsLoaded ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+                win.ShowDialog();
+                result = win.Result;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("测试任务异常", ex);
+                throw;
+            }
+            LogResult("测试任务", result, sw);
+            return result;
         }
 
         private static int CountConflicts(ExtractOptions options)
@@ -151,7 +243,10 @@ namespace SimpleZip.Services
                         }
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Logger.Warn("统计同名冲突时列出压缩包失败: " + arc + " err=" + ex.Message);
+                }
             }
             return count;
         }

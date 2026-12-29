@@ -51,6 +51,8 @@ namespace SimpleZip.Services
         public static void PreReadSharedMaps(string[] args)
         {
             if (args == null) return;
+            var sbRead = new StringBuilder();
+            sbRead.Append("ShellCli: PreReadSharedMaps 参数数=").Append(args.Length);
             bool afterDash = false;
             foreach (string tok in args)
             {
@@ -59,16 +61,25 @@ namespace SimpleZip.Services
                 if (tok != null && (tok.StartsWith("-i#") || tok.StartsWith("-ai#")))
                 {
                     int hash = tok.IndexOf('#');
-                    if (hash >= 0) ReadSharedMapCached(tok.Substring(hash + 1));
+                    if (hash >= 0)
+                    {
+                        string spec = tok.Substring(hash + 1);
+                        sbRead.Append(" ").Append(tok.StartsWith("-ai#") ? "-ai#" : "-i#").Append("=").Append(spec);
+                    }
                 }
             }
+            Logger.Info(sbRead.ToString());
         }
 
         private static List<string> ReadSharedMapCached(string spec)
         {
             lock (SharedMapCacheLock)
             {
-                if (SharedMapCache.TryGetValue(spec ?? "", out var cached)) return new List<string>(cached);
+                if (SharedMapCache.TryGetValue(spec ?? "", out var cached))
+                {
+                    Logger.Info("ShellCli: 共享内存缓存命中 spec=" + spec);
+                    return new List<string>(cached);
+                }
             }
             var list = ReadSharedMap(spec);
             lock (SharedMapCacheLock) { SharedMapCache[spec ?? ""] = new List<string>(list); }
@@ -77,16 +88,29 @@ namespace SimpleZip.Services
 
         // 与上游 7-Zip ArchiveCommandLine.cpp 的 CEventSetEnd 相同：读完共享内存（或读取失败）后
         // OpenEventW(EVENT_MODIFY_STATE) + SetEvent，使 Shell 扩展的 InvokeCommand 立即返回。
-        private static void SignalSharedEvent(string eventName)
+        private static bool SignalSharedEvent(string eventName, out bool opened)
         {
-            if (string.IsNullOrEmpty(eventName)) return;
+            opened = false;
+            if (string.IsNullOrEmpty(eventName)) return false;
             IntPtr ev = IntPtr.Zero;
             try
             {
                 ev = OpenEventW(EVENT_MODIFY_STATE, false, eventName);
-                if (ev != IntPtr.Zero) SetEvent(ev);
+                if (ev == IntPtr.Zero)
+                {
+                    Logger.Warn("ShellCli: OpenEventW 失败 event=[" + eventName + "] err=" + Marshal.GetLastWin32Error());
+                    return false;
+                }
+                opened = true;
+                bool ok = SetEvent(ev);
+                if (!ok) Logger.Warn("ShellCli: SetEvent 失败 event=[" + eventName + "] err=" + Marshal.GetLastWin32Error());
+                return ok;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.Error("ShellCli: 通知共享内存事件异常 event=[" + eventName + "]", ex);
+                return false;
+            }
             finally
             {
                 if (ev != IntPtr.Zero) CloseHandle(ev);
@@ -96,7 +120,11 @@ namespace SimpleZip.Services
         public static List<string> ReadSharedMap(string spec)
         {
             var result = new List<string>();
-            if (string.IsNullOrEmpty(spec)) return result;
+            if (string.IsNullOrEmpty(spec))
+            {
+                Logger.Warn("ShellCli: 共享内存 spec 为空");
+                return result;
+            }
             int colon1 = spec.IndexOf(':');
             int colon2 = colon1 >= 0 ? spec.IndexOf(':', colon1 + 1) : -1;
             string mapName = colon1 > 0 ? spec.Substring(0, colon1) : null;
@@ -105,15 +133,16 @@ namespace SimpleZip.Services
             long totalSize = 0;
             if (!string.IsNullOrEmpty(sizeText)) long.TryParse(sizeText, out totalSize);
             IntPtr h = IntPtr.Zero, view = IntPtr.Zero;
+            string readError = null;
             try
             {
-                if (string.IsNullOrEmpty(mapName)) return result;
+                if (string.IsNullOrEmpty(mapName)) { readError = "mapName 为空"; return result; }
                 h = OpenFileMapping(FILE_MAP_READ, false, mapName);
-                if (h == IntPtr.Zero) return result;
+                if (h == IntPtr.Zero) { readError = "OpenFileMapping 失败 err=" + Marshal.GetLastWin32Error(); return result; }
                 view = MapViewOfFile(h, FILE_MAP_READ, 0, 0, new UIntPtr((uint)Math.Max(0, totalSize)));
-                if (view == IntPtr.Zero) return result;
+                if (view == IntPtr.Zero) { readError = "MapViewOfFile 失败 err=" + Marshal.GetLastWin32Error(); return result; }
                 int bytes = (int)totalSize;
-                if (bytes <= 2) return result;
+                if (bytes <= 2) { readError = "共享内存大小无效: " + bytes; return result; }
                 var sb = new StringBuilder();
                 for (int off = 2; off + 1 < bytes; off += 2)
                 {
@@ -133,12 +162,28 @@ namespace SimpleZip.Services
                 }
                 if (sb.Length > 0) result.Add(sb.ToString());
             }
-            catch { }
+            catch (Exception ex)
+            {
+                readError = "读取异常: " + ex.Message;
+                Logger.Error("ShellCli: 读取共享内存异常 spec=" + spec, ex);
+            }
             finally
             {
                 if (view != IntPtr.Zero) UnmapViewOfFile(view);
                 if (h != IntPtr.Zero) CloseHandle(h);
-                SignalSharedEvent(eventName);
+                bool opened = false;
+                bool signaled = SignalSharedEvent(eventName, out opened);
+                string summary = "ShellCli: 共享内存读取 spec=[" + spec + "] paths=" + result.Count +
+                                 (result.Count > 0 ? " [" + string.Join(" | ", result) + "]" : "") +
+                                 " event=[" + (eventName ?? "") + "] eventOpened=" + opened + " eventSet=" + signaled;
+                if (readError != null)
+                {
+                    Logger.Error(summary + " error=" + readError);
+                }
+                else
+                {
+                    Logger.Info(summary);
+                }
             }
             return result;
         }
@@ -251,7 +296,13 @@ namespace SimpleZip.Services
 
         public static async Task<int> RunAsync(string[] args, Window owner = null)
         {
+            if (args == null || args.Length == 0)
+            {
+                Logger.Warn("ShellCli.RunAsync: 空参数");
+                return 2;
+            }
             string cmd = args[0].Trim();
+            Logger.Info("ShellCli.RunAsync 开始: 参数=" + Logger.Redact(string.Join(" ", args.Select(a => "\"" + (a ?? "") + "\""))));
             bool showDialog = false, addExt = false, noArcName = false, hashMode = false;
             string type = null, outFolder = null, password = null, scrc = null, levelStr = null;
             var fromMap = new List<string>();
@@ -295,6 +346,13 @@ namespace SimpleZip.Services
             string archiveArg = positional.Count > 0 ? positional[0] : null;
             if (fromMap.Count == 0 && positional.Count > 1) inputs.AddRange(positional.Skip(1));
 
+            Logger.Info("ShellCli 参数解析: cmd=" + cmd + " type=" + (type ?? "") + " showDialog=" + showDialog + " addExt=" + addExt +
+                        " noArcName=" + noArcName + " hashMode=" + hashMode + " outFolder=[" + (outFolder ?? "") +
+                        "] archiveArg=[" + (archiveArg ?? "") + "] mapInputs=" + fromMap.Count +
+                        (fromMap.Count > 0 ? " [" + string.Join(" | ", fromMap) + "]" : "") +
+                        " positional=" + positional.Count + " [" + string.Join(" | ", positional) + "] password=" +
+                        (string.IsNullOrEmpty(password) ? "无" : "已设置") + " scrc=" + (scrc ?? "") + " level=" + (levelStr ?? ""));
+
             try
             {
                 switch (cmd)
@@ -311,19 +369,31 @@ namespace SimpleZip.Services
                     case "l":
                         return 0;
                     default:
+                        Logger.Warn("ShellCli: 未知命令 cmd=" + cmd);
                         return 2;
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, "操作失败：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+                Logger.Error("ShellCli.RunAsync 异常: cmd=" + cmd + " 参数=" + Logger.Redact(string.Join(" ", args.Select(a => "\"" + (a ?? "") + "\""))), ex);
+                if (JobRunner.Headless)
+                {
+                    try { Console.Error.WriteLine("操作失败：" + ex.Message); } catch { }
+                }
+                else
+                {
+                    UiDialogs.Show(owner, "操作失败：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
                 return 1;
             }
         }
 
         private static int RunCompress(List<string> inputs, string archiveArg, string type, bool showDialog, bool addExt, bool noArcName, string password, string level, bool hashMode)
         {
-            inputs = inputs.Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
+            Logger.Info("ShellCli.RunCompress: archiveArg=[" + (archiveArg ?? "") + "] type=" + (type ?? "") + " showDialog=" + showDialog +
+                        " addExt=" + addExt + " noArcName=" + noArcName + " hashMode=" + hashMode + " level=" + (level ?? "") +
+                        " inputs=" + (inputs == null ? 0 : inputs.Count) + " [" + string.Join(" | ", inputs ?? new List<string>()) + "]");
+            inputs = (inputs ?? new List<string>()).Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
             if (hashMode)
             {
                 // 7z a -thash 输出校验文件：直接调用 7z 执行
@@ -333,16 +403,19 @@ namespace SimpleZip.Services
                 if (JobRunner.Headless)
                 {
                     try { SevenZip.RunCapture(args, 300000); return 0; }
-                    catch { return 1; }
+                    catch (Exception ex) { Logger.Error("生成校验文件失败: out=[" + outFile + "]", ex); return 1; }
                 }
                 var win0 = new ProgressWindow("正在计算校验值 " + Path.GetFileName(outFile), "正在生成校验文件...", new List<string> { string.Join(" ", args.Select(SevenZip.QuoteArg)) }, SevenZip.EstimateInputSize(inputs), null, Path.GetDirectoryName(outFile), true, null);
                 win0.ShowDialog();
-                return win0.Result != null && win0.Result.Success ? 0 : 1;
+                int code0 = win0.Result != null && win0.Result.Success ? 0 : 1;
+                Logger.Info("生成校验文件结束: out=[" + outFile + "] exitCode=" + code0 + " result=" + (win0.Result == null ? "null" : ("success=" + win0.Result.Success + " exit=" + win0.Result.ExitCode + " error=" + win0.Result.Error)));
+                return code0;
             }
             if (inputs.Count == 0)
             {
+                Logger.Warn("压缩失败: 没有可压缩的文件或文件夹");
                 if (!JobRunner.Headless)
-                    MessageBox.Show("没有可压缩的文件或文件夹。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                    UiDialogs.Show(null, "没有可压缩的文件或文件夹。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return 2;
             }
             string fmt = (type ?? "").ToLowerInvariant();
@@ -368,14 +441,19 @@ namespace SimpleZip.Services
                 archivePath = Path.Combine(dir, (string.IsNullOrEmpty(baseName) ? "压缩包" : baseName) + SevenZip.FormatExt(fmt));
             }
 
+            Logger.Info("ShellCli 压缩目标: archive=[" + archivePath + "] fmt=" + fmt + " showDialog=" + showDialog);
             if (showDialog && !JobRunner.Headless)
             {
+                Logger.Info("显示压缩设置对话框");
                 var dlg = new CompressDialog(inputs, archivePath, fmt);
                 if (dlg.ShowDialog() == true && dlg.ResultOptions != null)
                 {
+                    Logger.Info("压缩设置对话框已确认: archive=[" + dlg.ResultOptions.ArchivePath + "] level=" + dlg.ResultOptions.Level + " format=" + dlg.ResultOptions.Format);
                     var res = JobRunner.RunCompress(null, dlg.ResultOptions);
+                    if (res != null && res.Success && !JobRunner.Headless) ExplorerReveal.Reveal(dlg.ResultOptions.ArchivePath);
                     return res != null && res.Success ? 0 : 1;
                 }
+                Logger.Info("压缩设置对话框已取消");
                 return 0;
             }
             else
@@ -392,37 +470,127 @@ namespace SimpleZip.Services
                     Inputs = inputs
                 };
                 var res = JobRunner.RunCompress(null, opt);
+                if (res != null && res.Success && !JobRunner.Headless) ExplorerReveal.Reveal(opt.ArchivePath);
                 return res != null && res.Success ? 0 : 1;
+            }
+        }
+
+        /// <summary>列出压缩包根部顶层条目名（用于解压完成后定位/选中目标）。</summary>
+        public static List<string> GetTopLevelNames(IEnumerable<string> archives)
+        {
+            var names = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string arc in (archives ?? Enumerable.Empty<string>()).Where(a => !string.IsNullOrEmpty(a)))
+            {
+                try
+                {
+                    var l = SevenZip.ListArchive(arc);
+                    foreach (var e in l.Entries)
+                    {
+                        string p = (e.FullPath ?? "").Replace('\\', '/').Trim('/');
+                        if (p.Length == 0) continue;
+                        int slash = p.IndexOf('/');
+                        string top = slash >= 0 ? p.Substring(0, slash) : p;
+                        if (top.Length > 0 && top != "." && top != ".." && seen.Add(top)) names.Add(top);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("列出压缩包顶层条目失败: arc=[" + arc + "] err=" + ex.Message);
+                }
+            }
+            return names;
+        }
+
+        /// <summary>
+        /// 解压完成后在资源管理器中定位并选中的目标：
+        /// 解压到专用目标目录时选中该目录；解压到当前文件夹时若只有一个根条目则选中它，
+        /// 多顶层条目时选中第一个实际存在的根条目，否则退回目标目录。
+        /// </summary>
+        public static string ResolveExtractSelection(IEnumerable<string> archives, string target, bool? currentFolder = null)
+        {
+            string fullTarget;
+            try { fullTarget = Path.GetFullPath(target ?? ""); }
+            catch { return target; }
+            if (string.IsNullOrWhiteSpace(fullTarget)) return target;
+            var arcList = (archives ?? Enumerable.Empty<string>()).Where(a => !string.IsNullOrEmpty(a)).ToList();
+            bool isCurrent = currentFolder ?? false;
+            if (!currentFolder.HasValue && arcList.Count > 0)
+            {
+                try
+                {
+                    string arcDir = Path.GetFullPath(Path.GetDirectoryName(arcList[0]) ?? "");
+                    isCurrent = string.Equals(fullTarget.TrimEnd('\\', '/'), arcDir.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+                }
+                catch { isCurrent = false; }
+            }
+            if (!isCurrent) return fullTarget;
+            var roots = GetTopLevelNames(arcList);
+            if (roots.Count == 1)
+            {
+                string one = Path.Combine(fullTarget, roots[0]);
+                if (File.Exists(one) || Directory.Exists(one)) return one;
+            }
+            foreach (string root in roots)
+            {
+                string p = Path.Combine(fullTarget, root);
+                if (File.Exists(p) || Directory.Exists(p)) return p;
+            }
+            return fullTarget;
+        }
+
+        private static void RevealExtractResult(List<string> archives, string outputFolder)
+        {
+            if (JobRunner.Headless) return;
+            try
+            {
+                string selection = ResolveExtractSelection(archives, outputFolder);
+                Logger.Info("解压完成定位目标: output=[" + (outputFolder ?? "") + "] selection=[" + (selection ?? "") + "]");
+                ExplorerReveal.Reveal(selection);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("解压完成定位目标失败", ex);
             }
         }
 
         private static async Task<int> RunExtractAsync(List<string> archives, string outFolder, bool showDialog, string password, bool flat)
         {
-            archives = archives.Where(a => !string.IsNullOrEmpty(a)).ToList();
+            Logger.Info("ShellCli.RunExtractAsync: showDialog=" + showDialog + " flat=" + flat + " outFolder=[" + (outFolder ?? "") +
+                        "] password=" + (string.IsNullOrEmpty(password) ? "无" : "已设置") +
+                        " archives=" + (archives == null ? 0 : archives.Count) + " [" + string.Join(" | ", archives ?? new List<string>()) + "]");
+            archives = (archives ?? new List<string>()).Where(a => !string.IsNullOrEmpty(a)).ToList();
             if (archives.Count == 0)
             {
+                Logger.Warn("解压失败: 没有可解压的压缩包");
                 if (JobRunner.Headless)
                 {
                     try { Console.Error.WriteLine("没有可解压的压缩包。"); } catch { }
                 }
                 else
                 {
-                    MessageBox.Show("没有可解压的压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                    UiDialogs.Show(null, "没有可解压的压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 return 2;
             }
             string target = !string.IsNullOrWhiteSpace(outFolder)
                 ? outFolder
                 : Path.Combine(Path.GetDirectoryName(archives[0]) ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), StripExt(Path.GetFileName(archives[0])));
+            Logger.Info("ShellCli 解压目标: target=[" + target + "] outFolder=[" + (outFolder ?? "") + "]");
 
             if (showDialog && !JobRunner.Headless)
             {
+                Logger.Info("显示解压设置对话框");
                 var dlg = new ExtractDialog(archives, outFolder);
                 if (dlg.ShowDialog() == true && dlg.ResultOptions != null)
                 {
+                    Logger.Info("解压设置对话框已确认: target=[" + (dlg.ResultOptions.OutputFolder ?? "") + "] overwrite=" + dlg.ResultOptions.Overwrite +
+                                " openFolderAfter=" + dlg.ResultOptions.OpenFolderAfter + " keepPaths=" + dlg.ResultOptions.KeepPaths);
                     var res = JobRunner.RunExtract(null, dlg.ResultOptions);
+                    if (res != null && res.Success) RevealExtractResult(dlg.ResultOptions.Archives, dlg.ResultOptions.OutputFolder);
                     return res != null && res.Success ? 0 : 1;
                 }
+                Logger.Info("解压设置对话框已取消");
                 return 0;
             }
             else
@@ -445,6 +613,7 @@ namespace SimpleZip.Services
                     OpenFolderAfter = false
                 };
                 var res = JobRunner.RunExtract(null, opt);
+                if (res != null && res.Success) RevealExtractResult(opt.Archives, opt.OutputFolder);
                 return res != null && res.Success ? 0 : 1;
             }
         }
@@ -502,9 +671,23 @@ namespace SimpleZip.Services
                         if (top.Length > 0 && top != "." && top != "..") topNames.Add(top);
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Logger.Warn("一键解压探测: 列出压缩包失败 arc=[" + arc + "] err=" + ex.Message);
+                }
             }
-            return EvaluateOneClickExtract(isCurrentFolder, topNames, target, totalFiles, totalSize, totalPacked);
+            var check = EvaluateOneClickExtract(isCurrentFolder, topNames, target, totalFiles, totalSize, totalPacked);
+            try
+            {
+                Logger.Info("一键解压探测结果: isCurrentFolder=" + check.IsCurrentFolder + " target=[" + (target ?? "") + "] archiveDir=[" + (archiveDir ?? "") +
+                            "] newTopLevel=" + check.NewTopLevelCount + " manyTopLevel=" + check.ManyNewTopLevel +
+                            " topNames=" + topNames.Count + " [" + string.Join(" | ", topNames) + "]" +
+                            " totalFiles=" + check.TotalFiles + " totalSize=" + check.TotalSize + " totalPacked=" + check.TotalPacked +
+                            " ratio=" + check.Ratio.ToString("0.##") + " highRatio=" + check.HighRatio + " huge=" + check.Huge +
+                            " bomb=" + check.Bomb + " needConfirm=" + check.NeedConfirm);
+            }
+            catch { }
+            return check;
         }
 
         /// <summary>根据汇总数据计算是否需要弹出一键解压确认。</summary>
@@ -551,9 +734,23 @@ namespace SimpleZip.Services
         private static async Task<bool> ConfirmOneClickExtractAsync(List<string> archives, string target, string archiveDir)
         {
             // 列表解析（启动 7z 探测）放到后台线程，保持 WPF UI 线程可响应
-            var check = await Task.Run(() => AnalyzeOneClickExtract(archives, target, archiveDir));
-            if (!check.NeedConfirm) return true;
-            if (JobRunner.Headless) return true;
+            OneClickExtractCheck check;
+            try { check = await Task.Run(() => AnalyzeOneClickExtract(archives, target, archiveDir)); }
+            catch (Exception ex)
+            {
+                Logger.Error("一键解压确认探测异常: archives=[" + string.Join(" | ", archives ?? new List<string>()) + "] target=[" + target + "]", ex);
+                check = new OneClickExtractCheck { IsCurrentFolder = false, NeedConfirm = false };
+            }
+            if (!check.NeedConfirm)
+            {
+                Logger.Info("一键解压确认: 无需确认 (needConfirm=false)");
+                return true;
+            }
+            if (JobRunner.Headless)
+            {
+                Logger.Info("一键解压确认: Headless 模式跳过确认，直接继续");
+                return true;
+            }
 
             string dest;
             try
@@ -588,27 +785,51 @@ namespace SimpleZip.Services
                 msg = sb.ToString();
             }
 
-            var dlg = new SimpleZip.ConfirmDialog("确认解压", msg, "继续解压", "取消");
-            return dlg.ShowDialog() == true && dlg.Confirmed;
+            string reason = "manyNewTopLevel=" + check.ManyNewTopLevel + " newTopLevel=" + check.NewTopLevelCount +
+                            " bomb=" + check.Bomb + " huge=" + check.Huge + " highRatio=" + check.HighRatio +
+                            " totalSize=" + check.TotalSize + " ratio=" + check.Ratio.ToString("0.##");
+            Logger.Info("一键解压确认: 弹出确认框 reason=[" + reason + "] target=[" + target + "] message=" + msg.Replace("\n", "\\n"));
+            bool confirmed = false;
+            try
+            {
+                var dlg = new SimpleZip.ConfirmDialog("确认解压", msg, "继续解压", "取消");
+                confirmed = dlg.ShowDialog() == true && dlg.Confirmed;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("一键解压确认框异常", ex);
+                throw;
+            }
+            Logger.Info("一键解压确认: 用户选择=" + (confirmed ? "继续解压" : "取消"));
+            return confirmed;
         }
 
         private static int RunTest(List<string> archives, bool showDialog)
         {
-            archives = archives.Where(File.Exists).ToList();
+            Logger.Info("ShellCli.RunTest: showDialog=" + showDialog + " archives=[" + string.Join(" | ", archives ?? new List<string>()) + "]");
+            archives = (archives ?? new List<string>()).Where(File.Exists).ToList();
             if (archives.Count == 0)
             {
+                Logger.Warn("测试失败: 没有可测试的压缩包");
                 if (!JobRunner.Headless)
-                    MessageBox.Show("没有可测试的压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                    UiDialogs.Show(null, "没有可测试的压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return 2;
             }
             var res = JobRunner.RunTest(null, archives);
-            return res != null && res.Success ? 0 : 1;
+            int code = res != null && res.Success ? 0 : 1;
+            Logger.Info("ShellCli.RunTest 结束: exitCode=" + code + " success=" + (res != null && res.Success) + " error=" + (res == null ? "null" : res.Error));
+            return code;
         }
 
         private static int RunHash(List<string> inputs, string scrc)
         {
-            inputs = inputs.Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
-            if (inputs.Count == 0) return 2;
+            inputs = (inputs ?? new List<string>()).Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
+            Logger.Info("ShellCli.RunHash: scrc=" + (scrc ?? "") + " inputs=" + inputs.Count + " [" + string.Join(" | ", inputs) + "]");
+            if (inputs.Count == 0)
+            {
+                Logger.Warn("哈希失败: 没有可计算的文件或文件夹");
+                return 2;
+            }
             var args = new List<string> { "-sccUTF-8", "h" };
             if (!string.IsNullOrEmpty(scrc)) args.Add("-scrc" + scrc);
             args.Add("--");
@@ -616,14 +837,20 @@ namespace SimpleZip.Services
             string output;
             bool okHash = true;
             try { output = SevenZip.RunCapture(args, 300000); }
-            catch (Exception ex) { okHash = false; output = ex.Message; }
+            catch (Exception ex)
+            {
+                Logger.Error("计算校验值失败: scrc=" + (scrc ?? "") + " inputs=[" + string.Join(" | ", inputs) + "]", ex);
+                okHash = false;
+                output = ex.Message;
+            }
+            Logger.Info("ShellCli.RunHash 结束: ok=" + okHash + " outputLength=" + ((output ?? "").Length));
             if (JobRunner.Headless)
             {
                 try { Console.WriteLine(output ?? ""); } catch { }
                 return okHash ? 0 : 1;
             }
-            MessageBox.Show(output.Trim(), "校验值", MessageBoxButton.OK, MessageBoxImage.Information);
-            return 0;
+            UiDialogs.Show(null, (output ?? "").Trim(), "校验值", MessageBoxButton.OK, MessageBoxImage.Information);
+            return okHash ? 0 : 1;
         }
     }
 }

@@ -175,21 +175,46 @@ namespace SimpleZip.Services
             string argLine = string.Join(" ", argList.Select(QuoteArg));
             if (!argList.Any(a => a == "-sccUTF-8" || a.StartsWith("-scc", StringComparison.OrdinalIgnoreCase)))
                 argLine = "-sccUTF-8 " + argLine;
-            var psi = MakePsi(argLine);
-            using (var p = Process.Start(psi))
+            string safeLine = Logger.Redact(argLine);
+            var sw = Stopwatch.StartNew();
+            Logger.Info("7z RunCapture 开始: timeout_ms=" + timeoutMs + " cmd=" + safeLine);
+            try
             {
-                var so = p.StandardOutput.ReadToEndAsync();
-                var se = p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit(timeoutMs))
+                var psi = MakePsi(argLine);
+                using (var p = Process.Start(psi))
                 {
-                    try { p.Kill(); } catch { }
-                    throw new TimeoutException("7z 命令执行超时");
+                    var so = p.StandardOutput.ReadToEndAsync();
+                    var se = p.StandardError.ReadToEndAsync();
+                    if (!p.WaitForExit(timeoutMs))
+                    {
+                        try { p.Kill(); } catch { }
+                        Logger.Error("7z RunCapture 超时: elapsed_ms=" + sw.ElapsedMilliseconds + " timeout_ms=" + timeoutMs + " cmd=" + safeLine);
+                        throw new TimeoutException("7z 命令执行超时");
+                    }
+                    string output = so.Result + "\n" + se.Result;
+                    Logger.Info("7z RunCapture 结束: exitCode=" + p.ExitCode + " elapsed_ms=" + sw.ElapsedMilliseconds + " outputLen=" + output.Length);
+                    if (p.ExitCode >= 2)
+                    {
+                        Logger.Error("7z RunCapture 失败: exitCode=" + p.ExitCode + " elapsed_ms=" + sw.ElapsedMilliseconds + " cmd=" + safeLine + "\n输出:\n" + Tail(output, 3000));
+                        throw new InvalidOperationException("7z 退出码 " + p.ExitCode + "：" + output.Trim());
+                    }
+                    return output;
                 }
-                string output = so.Result + "\n" + se.Result;
-                if (p.ExitCode >= 2)
-                    throw new InvalidOperationException("7z 退出码 " + p.ExitCode + "：" + output.Trim());
-                return output;
             }
+            catch (TimeoutException) { throw; }
+            catch (InvalidOperationException) { throw; }
+            catch (Exception ex)
+            {
+                Logger.Error("7z RunCapture 异常: elapsed_ms=" + sw.ElapsedMilliseconds + " cmd=" + safeLine, ex);
+                throw;
+            }
+        }
+
+        internal static string Tail(string text, int max)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            text = text.Trim();
+            return text.Length <= max ? text : text.Substring(text.Length - max);
         }
 
         public static ArchiveListing ListArchive(string archivePath, string password = null)
@@ -549,6 +574,8 @@ namespace SimpleZip.Services
         private long _pausedMs;
         private long _pauseStart;
         private int _lastPercent = -1;
+        private int _lastLoggedPercent = -1;
+        private int _progressUpdates;
         private readonly int _basePercent;
         private readonly int _spanPercent;
 
@@ -625,6 +652,8 @@ namespace SimpleZip.Services
             int exitCode = 0;
             bool ok = true;
             string error = null;
+            Logger.Info("7z 任务开始: steps=" + _steps.Count + " totalBytes=" + _totalBytes +
+                        " workDir=[" + (_workingDirectory ?? Settings.EngineDir) + "] cleanup=[" + (_cleanupTemp ?? "") + "]");
             try
             {
                 for (int si = 0; si < _steps.Count && ok && !_cancel; si++)
@@ -632,7 +661,12 @@ namespace SimpleZip.Services
                     string step = _steps[si];
                     string stepTotalStr = null;
                     if (_stepTotals != null && si < _stepTotals.Count) stepTotalStr = _stepTotals[si];
+                    Logger.Info("7z 步骤 " + (si + 1) + "/" + _steps.Count + " 开始: " + Logger.Redact(step));
+                    var stepSw = Stopwatch.StartNew();
                     ok = RunStep(step, si, out exitCode, out error);
+                    Logger.Info("7z 步骤 " + (si + 1) + "/" + _steps.Count + " 结束: exitCode=" + exitCode +
+                                " elapsed_ms=" + stepSw.ElapsedMilliseconds + " ok=" + ok +
+                                (string.IsNullOrEmpty(error) ? "" : " error=" + error));
                     if (!ok) break;
                 }
             }
@@ -640,6 +674,7 @@ namespace SimpleZip.Services
             {
                 ok = false;
                 error = ex.Message;
+                Logger.Error("7z 任务执行异常", ex);
             }
             finally
             {
@@ -651,7 +686,7 @@ namespace SimpleZip.Services
                         else if (File.Exists(_cleanupTemp)) File.Delete(_cleanupTemp);
                     }
                 }
-                catch { }
+                catch (Exception cex) { Logger.Warn("7z 清理临时目录失败: " + _cleanupTemp + " err=" + cex.Message); }
                 _sw.Stop();
             }
             result.Success = ok && !_cancel && exitCode == 0;
@@ -661,7 +696,31 @@ namespace SimpleZip.Services
             result.Output = _output.ToString();
             if (_cancel) result.Success = false;
             Result = result;
-            try { ProgressChanged?.Invoke(100, ""); } catch { }
+            try
+            {
+                string errOut;
+                lock (_errorOut) errOut = _errorOut.ToString();
+                string summary = "7z 任务结束: success=" + result.Success + " cancelled=" + result.Cancelled +
+                                 " exitCode=" + result.ExitCode + " elapsed_ms=" + _sw.ElapsedMilliseconds +
+                                 " progressUpdates=" + _progressUpdates + " lastPercent=" + _lastPercent +
+                                 (string.IsNullOrEmpty(result.Error) ? "" : " error=" + result.Error);
+                if (!result.Success)
+                {
+                    string detail = !string.IsNullOrWhiteSpace(errOut) ? errOut : (_output.ToString());
+                    Logger.Error(summary + "\n错误输出:\n" + (string.IsNullOrWhiteSpace(detail) ? "（无）" : SevenZip.Tail(detail, 4000)));
+                }
+                else
+                {
+                    Logger.Info(summary);
+                }
+            }
+            catch { }
+            // 只有成功时才将进度补到 100%；失败/取消保留最后真实进度
+            if (result.Success)
+            {
+                Logger.Info("7z 进度: 完成 mapped=100%");
+                try { ProgressChanged?.Invoke(100, ""); } catch { }
+            }
             // 先释放等待方，再通知订阅方：订阅方即使阻塞也不会卡住任务收尾/关闭窗口
             _done.Set();
             try { Completed?.Invoke(result); } catch { }
@@ -736,6 +795,8 @@ namespace SimpleZip.Services
             var m = PctRegex.Match(line);
             if (!m.Success) return;
             int.TryParse(m.Groups[1].Value, out int pct);
+            if (pct < 0) pct = 0;
+            if (pct > 100) pct = 100;
             string file = "";
             int dash = line.IndexOf(" - ", StringComparison.Ordinal);
             if (dash >= 0) file = line.Substring(dash + 3).Trim();
@@ -748,6 +809,13 @@ namespace SimpleZip.Services
             if (mapped >= _lastPercent)
             {
                 _lastPercent = mapped;
+                _progressUpdates++;
+                if (_lastLoggedPercent < 0 || mapped >= _lastLoggedPercent + 10 || mapped >= 100)
+                {
+                    _lastLoggedPercent = mapped;
+                    Logger.Info("7z 进度: step=" + (stepIndex + 1) + "/" + _steps.Count + " raw=" + pct + "% mapped=" + mapped + "%" +
+                                (string.IsNullOrEmpty(file) ? "" : " file=" + file));
+                }
                 try { ProgressChanged?.Invoke(mapped, file); } catch { }
             }
         }
