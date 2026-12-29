@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>简单压缩 — 主窗口（压缩包内浏览）</title>
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body class="main-canvas">
+<div class="window">
+  <div class="titlebar">
+    <img class="appicon" src="assets/style1.png" alt="">
+    <div class="title">简单压缩 - E:\0Projects\c#_projects\simplezip\release\产品资料.zip</div>
+    <div class="caption-buttons">
+      <div class="cap-btn"><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg></div>
+      <div class="cap-btn"><svg viewBox="0 0 10 10"><rect x=".8" y=".8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1"/></svg></div>
+      <div class="cap-btn close"><svg viewBox="0 0 10 10"><path d="M.8.8l8.4 8.4M9.2.8L.8 9.2" stroke="currentColor" stroke-width="1"/></svg></div>
+    </div>
+  </div>
+
+  <div class="menubar">
+    <div class="menu-item">文件<span class="mn">(F)</span></div>
+    <div class="menu-item">编辑<span class="mn">(E)</span></div>
+    <div class="menu-item">查看<span class="mn">(V)</span></div>
+    <div class="menu-item">收藏夹<span class="mn">(A)</span></div>
+    <div class="menu-item">工具<span class="mn">(T)</span></div>
+    <div class="menu-item">帮助<span class="mn">(H)</span></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 11.5h21v10.2a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V11.5Z" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M3.2 8.8c0-1.1.9-2 2-2h6.3l2.1 2.3h9.2c1.1 0 2 .9 2 2v.4H3.2V8.8Z" stroke="#1F1F1F" stroke-width="1.7"/>
+        <circle cx="21.5" cy="7.2" r="5.2" fill="#0891B2" stroke="#FFFFFF" stroke-width="1.4"/>
+        <path d="M21.5 4.7v5M19 7.2h5" stroke="#FFFFFF" stroke-width="1.7"/>
+      </svg>
+      <span>添加</span>
+    </div>
+    <div class="tb hot">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.5h15v8.3a1.8 1.8 0 0 1-1.8 1.8H6.8A1.8 1.8 0 0 1 5 20.8v-8.3Z" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M4.6 9.7c0-1 .8-1.8 1.8-1.8h5.1l1.8 2h7.1c1 0 1.8.8 1.8 1.8v.8H4.6V9.7Z" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M21.5 19V6.8M21.5 6.8l-3.3 3.3M21.5 6.8l3.3 3.3" stroke="#0891B2" stroke-width="1.9"/>
+      </svg>
+      <span>解压到</span>
+    </div>
+    <div class="tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="14" cy="14" r="9.8" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M9.4 14.3l3.1 3.1 6.2-6.6" stroke="#0891B2" stroke-width="2.1"/>
+      </svg>
+      <span>测试</span>
+    </div>
+    <div class="tb-sep"></div>
+    <div class="tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8.5" y="4.5" width="13.5" height="16.5" rx="2.2" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M5.8 8.2h-.3A2 2 0 0 0 3.5 10.2v11.1a2 2 0 0 0 2 2h10.6a2 2 0 0 0 2-2v-.3" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M12 9.5h6.2M12 13.2h6.2M12 16.9h3.8" stroke="#0891B2" stroke-width="1.7"/>
+      </svg>
+      <span>复制</span>
+    </div>
+    <div class="tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 11.2c0-1 .8-1.8 1.8-1.8h5.4l1.8 2.1h9.2c1 0 1.8.8 1.8 1.8v8.2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-10.3Z" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M11 17.6h10.5M21.5 17.6l-3-3M21.5 17.6l-3 3" stroke="#0891B2" stroke-width="1.9"/>
+      </svg>
+      <span>移动</span>
+    </div>
+    <div class="tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.5 8.2h15M10.2 8.2V6.4c0-.9.7-1.6 1.6-1.6h4.4c.9 0 1.6.7 1.6 1.6v1.8" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M7.6 8.2l.9 13.1c.1 1 .9 1.7 1.9 1.7h7.2c1 0 1.8-.7 1.9-1.7l.9-13.1" stroke="#1F1F1F" stroke-width="1.7"/>
+        <path d="M11.8 12.2v6.8M16.2 12.2v6.8" stroke="#B5473C" stroke-width="1.7"/>
+      </svg>
+      <span>删除</span>
+    </div>
+    <div class="tb-sep"></div>
+    <div class="tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="14" cy="14" r="9.8" stroke="#1F1F1F" stroke-width="1.7"/>
+        <circle cx="14" cy="9.4" r="1.35" fill="#0891B2"/>
+        <path d="M14 13v6.2" stroke="#0891B2" stroke-width="2.1"/>
+      </svg>
+      <span>信息</span>
+    </div>
+  </div>
+
+  <div class="addressbar">
+    <div class="nav-btn"><svg viewBox="0 0 16 16" fill="none"><path d="M10.2 3.2L5.4 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="nav-btn"><svg viewBox="0 0 16 16" fill="none"><path d="M5.8 3.2L10.6 8l-4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="nav-btn"><svg viewBox="0 0 16 16" fill="none"><path d="M8 12.8V3.8M8 3.8L4.2 7.6M8 3.8l3.8 3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="path">
+      <span class="p-ico"><img src="assets/style1.png" alt=""></span>
+      <span class="crumb archive">产品资料.zip</span><span class="chev">›</span>
+      <span class="crumb">文档</span><span class="chev">›</span>
+      <span class="crumb strong">设计稿</span>
+      <span class="grow"></span>
+      <span class="drop"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </div>
+  </div>
+
+  <div class="list-wrap">
+    <div class="list-card">
+      <div class="list-head">
+        <div class="th">名称 <span class="sort"><svg viewBox="0 0 10 10"><path d="M5 1.5L8.5 6h-7L5 1.5Z" fill="currentColor"/></svg></span></div>
+        <div class="th num">大小</div>
+        <div class="th num">压缩后大小</div>
+        <div class="th">类型</div>
+        <div class="th">修改日期</div>
+      </div>
+      <div class="list-body">
+        <div class="row parent">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><path d="M2.2 5.2c0-.7.5-1.2 1.2-1.2h3.5l1.5 1.6h6.2c.7 0 1.2.5 1.2 1.2v6.6c0 .7-.5 1.2-1.2 1.2H3.4c-.7 0-1.2-.5-1.2-1.2V5.2Z" fill="#F8D77A" stroke="#D9A62E" stroke-width="1"/><path d="M9 8v4M9 8L7.3 9.7M9 8l1.7 1.7" stroke="#0891B2" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="txt">..</span></div>
+          <div class="cell num"></div><div class="cell num"></div><div class="cell type"></div><div class="cell date"></div>
+        </div>
+        <div class="row selected">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><path d="M4.2 2.2h6l3.6 3.6v9.3c0 .5-.4.9-.9.9H4.2a.9.9 0 0 1-.9-.9V3.1c0-.5.4-.9.9-.9Z" fill="#FFFFFF" stroke="#7C93A6" stroke-width="1.1"/><path d="M10.2 2.2v3.8h3.6" stroke="#7C93A6" stroke-width="1.1"/><rect x="4.8" y="8" width="8.4" height="5.7" rx="1.2" fill="#185ABD"/><path d="M6.2 10l1.5 2.3M8.1 10l-1.5 2.3M10.2 11.6h1.4M10.2 10h1.4v1.6" stroke="#FFFFFF" stroke-width="1"/></svg></span><span class="txt">发布说明.docx</span></div>
+          <div class="cell num">156 KB</div><div class="cell num">48.2 KB</div><div class="cell type">Word 文档</div><div class="cell date">2026/12/28 11:20</div>
+        </div>
+        <div class="row">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><path d="M4.2 2.2h6l3.6 3.6v9.3c0 .5-.4.9-.9.9H4.2a.9.9 0 0 1-.9-.9V3.1c0-.5.4-.9.9-.9Z" fill="#FFFFFF" stroke="#7C93A6" stroke-width="1.1"/><path d="M10.2 2.2v3.8h3.6" stroke="#7C93A6" stroke-width="1.1"/><rect x="4.8" y="8" width="8.4" height="5.7" rx="1.2" fill="#107C41"/><path d="M6.4 9.4l2 3.2m0-3.2l-2 3.2M9.5 9.5h2.2M9.5 11.1h2.2" stroke="#FFFFFF" stroke-width="1"/></svg></span><span class="txt">功能清单.xlsx</span></div>
+          <div class="cell num">28.4 KB</div><div class="cell num">12.1 KB</div><div class="cell type">Excel 工作表</div><div class="cell date">2026/12/28 11:12</div>
+        </div>
+        <div class="row hover">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><path d="M4.2 2.2h6l3.6 3.6v9.3c0 .5-.4.9-.9.9H4.2a.9.9 0 0 1-.9-.9V3.1c0-.5.4-.9.9-.9Z" fill="#FFFFFF" stroke="#7C93A6" stroke-width="1.1"/><path d="M10.2 2.2v3.8h3.6" stroke="#7C93A6" stroke-width="1.1"/><rect x="4.8" y="8" width="8.4" height="5.4" rx="1.2" fill="#C42B1C"/><path d="M6.6 10h4.8M6.6 11.8h3.2" stroke="#FFFFFF" stroke-width="1"/></svg></span><span class="txt">界面规范.pdf</span></div>
+          <div class="cell num">482 KB</div><div class="cell num">420 KB</div><div class="cell type">PDF 文档</div><div class="cell date">2026/12/27 17:40</div>
+        </div>
+        <div class="row">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><rect x="2.2" y="3" width="13.6" height="12" rx="1.8" fill="#EAF7F1" stroke="#7C93A6" stroke-width="1.1"/><circle cx="6" cy="6.8" r="1.5" fill="#F2B84B"/><path d="M2.8 13l3.8-3.7 2.8 2.6 2.4-2.2 3.2 3.1" stroke="#0891B2" stroke-width="1.3" stroke-linejoin="round"/></svg></span><span class="txt">界面预览.png</span></div>
+          <div class="cell num">128 KB</div><div class="cell num">124 KB</div><div class="cell type">PNG 图像</div><div class="cell date">2026/12/27 16:02</div>
+        </div>
+        <div class="row">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><rect x="2.2" y="3" width="13.6" height="12" rx="1.8" fill="#EAF7F1" stroke="#7C93A6" stroke-width="1.1"/><circle cx="6" cy="6.8" r="1.5" fill="#F2B84B"/><path d="M2.8 13l3.8-3.7 2.8 2.6 2.4-2.2 3.2 3.1" stroke="#0891B2" stroke-width="1.3" stroke-linejoin="round"/></svg></span><span class="txt">图标设计稿@2x.png</span></div>
+          <div class="cell num">96.4 KB</div><div class="cell num">92.1 KB</div><div class="cell type">PNG 图像</div><div class="cell date">2026/12/27 15:48</div>
+        </div>
+        <div class="row">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><path d="M4.2 2.2h6l3.6 3.6v9.3c0 .5-.4.9-.9.9H4.2a.9.9 0 0 1-.9-.9V3.1c0-.5.4-.9.9-.9Z" fill="#FFFFFF" stroke="#7C93A6" stroke-width="1.1"/><path d="M10.2 2.2v3.8h3.6" stroke="#7C93A6" stroke-width="1.1"/><path d="M6 9h6M6 11.1h6M6 13.2h4" stroke="#5F6B76" stroke-width="1.15" stroke-linecap="round"/></svg></span><span class="txt">校对清单.txt</span></div>
+          <div class="cell num">0.8 KB</div><div class="cell num">0.4 KB</div><div class="cell type">文本文档</div><div class="cell date">2026/12/27 14:05</div>
+        </div>
+        <div class="row">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><path d="M4.2 2.2h6l3.6 3.6v9.3c0 .5-.4.9-.9.9H4.2a.9.9 0 0 1-.9-.9V3.1c0-.5.4-.9.9-.9Z" fill="#FFFFFF" stroke="#7C93A6" stroke-width="1.1"/><path d="M10.2 2.2v3.8h3.6" stroke="#7C93A6" stroke-width="1.1"/><path d="M5.8 8.4l1.8 3m0-3l-1.8 3M9.2 9.2v2.2M9.2 9.2h1.1a.7.7 0 0 1 0 1.4H9.2M9.2 10.6h1.3a.6.6 0 0 1 0 1.2H9.2" stroke="#0891B2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="txt">README.md</span></div>
+          <div class="cell num">8.2 KB</div><div class="cell num">3.1 KB</div><div class="cell type">Markdown 文档</div><div class="cell date">2026/12/26 19:30</div>
+        </div>
+        <div class="row">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 20 20" fill="none"><path d="M2.5 5.6c0-.8.6-1.4 1.4-1.4h4l1.7 1.8h6.5c.8 0 1.4.6 1.4 1.4v7.2c0 .8-.6 1.4-1.4 1.4H3.9c-.8 0-1.4-.6-1.4-1.4V5.6Z" fill="#F8D77A" stroke="#D9A62E" stroke-width="1.1"/><path d="M2.5 7.4h15" stroke="#E7B94D" stroke-width="1"/></svg></span><span class="txt">旧版参考</span></div>
+          <div class="cell num"></div><div class="cell num"></div><div class="cell type">文件夹</div><div class="cell date">2026/12/25 10:18</div>
+        </div>
+        <div class="row">
+          <div class="cell name"><span class="ico"><svg viewBox="0 0 18 18" fill="none"><path d="M4.2 2.2h6l3.6 3.6v9.3c0 .5-.4.9-.9.9H4.2a.9.9 0 0 1-.9-.9V3.1c0-.5.4-.9.9-.9Z" fill="#FFFFFF" stroke="#7C93A6" stroke-width="1.1"/><path d="M10.2 2.2v3.8h3.6" stroke="#7C93A6" stroke-width="1.1"/><path d="M6 9h6M6 11.1h6M6 13.2h4" stroke="#5F6B76" stroke-width="1.15" stroke-linecap="round"/></svg></span><span class="txt">术语表.txt</span></div>
+          <div class="cell num">1.6 KB</div><div class="cell num">0.8 KB</div><div class="cell type">文本文档</div><div class="cell date">2026/12/24 09:00</div>
+        </div>
+        <div class="row">
+          <div class="cell name"><span class="ico"><img src="assets/style1.png" alt=""></span><span class="txt">图标素材.zip</span></div>
+          <div class="cell num">64.8 KB</div><div class="cell num">60.2 KB</div><div class="cell type">ZIP 压缩文件</div><div class="cell date">2026/12/23 20:22</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span>压缩包：产品资料.zip</span><span class="dot"></span>
+    <span>10 个对象</span><span class="dot"></span>
+    <span class="sel-dot"></span><span>已选择 1 个对象 (156 KB)</span>
+    <span class="grow"></span>
+    <span class="meta">压缩包 2.0 MB · 可用空间 128 GB</span>
+  </div>
+</div>
+</body>
+</html>

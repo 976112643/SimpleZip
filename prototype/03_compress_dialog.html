@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>简单压缩 — 添加到压缩文件</title>
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body class="dialog-canvas">
+<div class="dialog">
+  <div class="titlebar">
+    <img class="appicon" src="assets/style1.png" alt="">
+    <div class="title">添加到压缩文件</div>
+    <div class="caption-buttons">
+      <div class="cap-btn close"><svg viewBox="0 0 10 10"><path d="M.8.8l8.4 8.4M9.2.8L.8 9.2" stroke="currentColor" stroke-width="1"/></svg></div>
+    </div>
+  </div>
+
+  <div class="dialog-body">
+    <div class="compress-top">
+      <label class="field-label">压缩文件名</label>
+      <div class="path-row">
+        <div class="input focus">
+          <span>E:\0Projects\c#_projects\simplezip\release\</span><span class="seltext">产品资料.zip</span>
+          <span class="grow"></span>
+          <span class="trail"><svg viewBox="0 0 14 14" fill="none"><path d="M3 5.3L7 9.3l4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+        <div class="btn icon" title="浏览">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 4.2h10M3 8h10M3 11.8h6"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="compress-grid">
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.2 4.2h6M11 4.2h2.8M2.2 8h1.6M6.2 8h7.6M2.2 11.8h5M9.5 11.8h4.3"/><circle cx="9.8" cy="4.2" r="1.5" fill="#FFFFFF"/><circle cx="4.7" cy="8" r="1.5" fill="#FFFFFF"/><circle cx="8.1" cy="11.8" r="1.5" fill="#FFFFFF"/></svg>
+          <span>压缩参数</span>
+          <span class="tag">ZIP · Deflate</span>
+        </div>
+        <div class="form-row">
+          <span class="lbl">压缩格式</span>
+          <div class="ctl"><div class="select"><span>ZIP</span><span class="chev-d"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+        </div>
+        <div class="form-row">
+          <span class="lbl">压缩等级</span>
+          <div class="ctl"><div class="select"><span>5 - 标准压缩</span><span class="chev-d"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+        </div>
+        <div class="form-row">
+          <span class="lbl">压缩方法</span>
+          <div class="ctl"><div class="select"><span>Deflate</span><span class="chev-d"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+        </div>
+        <div class="form-row">
+          <span class="lbl">字典大小</span>
+          <div class="ctl"><div class="select"><span>32 KB</span><span class="chev-d"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+        </div>
+        <div class="form-row">
+          <span class="lbl">单词大小</span>
+          <div class="ctl"><div class="select disabled"><span>32</span><span class="chev-d"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+        </div>
+        <div class="form-row">
+          <span class="lbl">线程数</span>
+          <div class="ctl" style="display:flex;align-items:center;gap:8px"><div class="input small">16</div><span class="unit">/ 16 个逻辑处理器</span></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-title">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7M13.2 2.8v2.8h-2.8"/></svg>
+            <span>更新与路径</span>
+          </div>
+          <div class="form-row">
+            <span class="lbl">更新方式</span>
+            <div class="ctl"><div class="select"><span>添加并替换文件</span><span class="chev-d"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+          </div>
+          <div class="form-row">
+            <span class="lbl">路径模式</span>
+            <div class="ctl"><div class="select"><span>相对路径</span><span class="chev-d"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+          </div>
+          <div class="divider"></div>
+          <div class="check"><span class="box"></span><span>压缩共享文件</span></div>
+          <div class="check"><span class="box"></span><span>压缩后删除源文件</span><span class="hint">慎用</span></div>
+          <div class="check disabled"><span class="box disabled"></span><span>创建自解压程序</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="7" width="10.4" height="7" rx="1.8"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7"/><circle cx="8" cy="10.5" r="1" fill="currentColor" stroke="none"/></svg>
+            <span>加密</span>
+            <span class="tag">AES-256</span>
+          </div>
+          <div class="form-row">
+            <span class="lbl">输入密码</span>
+            <div class="ctl"><div class="input"><span>••••••••••</span><span class="grow"></span><span class="trail"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4S1.8 8 1.8 8Z"/><circle cx="8" cy="8" r="1.8"/></svg></span></div></div>
+          </div>
+          <div class="form-row">
+            <span class="lbl">确认密码</span>
+            <div class="ctl"><div class="input"><span>••••••••••</span><span class="grow"></span><span class="trail"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4S1.8 8 1.8 8Z"/><circle cx="8" cy="8" r="1.8"/></svg></span></div></div>
+          </div>
+          <div class="form-row" style="margin-top:12px">
+            <span class="lbl">加密算法</span>
+            <div class="ctl"><div class="select"><span>AES-256</span><span class="chev-d"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+          </div>
+          <div class="check" style="margin-top:11px"><span class="box"></span><span>显示密码</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dlg-footer">
+    <div class="btn ghost">帮助</div>
+    <div class="btn">选项...</div>
+    <div class="grow"></div>
+    <div class="btn">取消</div>
+    <div class="btn primary">确定</div>
+  </div>
+</div>
+</body>
+</html>

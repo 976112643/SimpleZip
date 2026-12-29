@@ -1,0 +1,7 @@
+.chrome-tmp/
+.chrome-err.log
+.chrome-out.log
+*.log
+.vs/
+bin/
+obj/
