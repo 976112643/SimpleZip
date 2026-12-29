@@ -26,14 +26,15 @@ namespace SimpleZip
             CpuHintText.Text = "/ " + cpus + " 个逻辑处理器";
             DictionaryCombo.SelectedIndex = 4; // 32 MB
             WordCombo.SelectedIndex = 1;       // 32
-            LevelCombo.SelectedIndex = 3;      // 5 标准压缩
+            SelectLevel(Settings.DefaultLevel);
             UpdateCombo.SelectedIndex = 0;
             PathModeCombo.SelectedIndex = 0;
-            FormatCombo.SelectedIndex = 1;     // ZIP 默认，与原型一致
+            FormatCombo.SelectedIndex = 1;
 
             string fmt = (format ?? "").ToLowerInvariant();
             if (string.IsNullOrEmpty(archivePath))
             {
+                if (string.IsNullOrEmpty(fmt)) fmt = Settings.DefaultFormat;
                 archivePath = SuggestArchivePath(_inputs, fmt);
             }
             if (string.IsNullOrEmpty(fmt))
@@ -45,7 +46,7 @@ namespace SimpleZip
                 else if (ext == ".xz") fmt = "xz";
                 else if (ext == ".bz2") fmt = "bz2";
                 else if ((archivePath ?? "").ToLowerInvariant().EndsWith(".tar.gz") || (archivePath ?? "").ToLowerInvariant().EndsWith(".tgz")) fmt = "tar.gz";
-                else fmt = "zip";
+                else fmt = Settings.DefaultFormat;
             }
             SelectFormat(fmt);
             ArchivePathBox.Text = archivePath;
@@ -97,6 +98,20 @@ namespace SimpleZip
                 }
             }
             FormatCombo.SelectedIndex = 1;
+        }
+
+        private void SelectLevel(int level)
+        {
+            string want = level.ToString();
+            for (int i = 0; i < LevelCombo.Items.Count; i++)
+            {
+                if (string.Equals((LevelCombo.Items[i] as ComboBoxItem)?.Tag as string, want, StringComparison.Ordinal))
+                {
+                    LevelCombo.SelectedIndex = i;
+                    return;
+                }
+            }
+            LevelCombo.SelectedIndex = 3;
         }
 
         private string CurrentFormat
@@ -361,8 +376,8 @@ namespace SimpleZip
 
         private void OptionsButton_Click(object sender, RoutedEventArgs e)
         {
-            LevelCombo.SelectedIndex = 3;
-            FormatCombo.SelectedIndex = 1;
+            SelectLevel(Settings.DefaultLevel);
+            SelectFormat(Settings.DefaultFormat);
             UpdateCombo.SelectedIndex = 0;
             DictionaryCombo.SelectedIndex = 4;
             WordCombo.SelectedIndex = 1;
@@ -389,6 +404,7 @@ namespace SimpleZip
             ArchivePathBox.LostFocus += ArchivePathBox_LostFocus;
             ArchivePathBox.Focus();
             ArchivePathBox.SelectAll();
+            WindowActivation.Attach(this);
         }
     }
 }

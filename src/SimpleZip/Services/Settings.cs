@@ -39,50 +39,140 @@ namespace SimpleZip.Services
         public static string SevenZipDll { get { return Path.Combine(EngineDir, "7z.dll"); } }
         public static string ShellDll { get { return Path.Combine(AppDir, "7-zip.dll"); } }
 
-        public static int IconStyle
+        private static string GetString(string name, string fallback)
         {
-            get
+            try
             {
-                try
+                using (var k = Registry.CurrentUser.OpenSubKey(KeyPath))
                 {
-                    using (var k = Registry.CurrentUser.OpenSubKey(KeyPath))
-                    {
-                        object v = k?.GetValue("IconStyle");
-                        int n = v is int ? (int)v : 1;
-                        return n >= 1 && n <= 4 ? n : 1;
-                    }
-                }
-                catch { return 1; }
-            }
-            set
-            {
-                using (var k = Registry.CurrentUser.CreateSubKey(KeyPath))
-                {
-                    k.SetValue("IconStyle", Math.Max(1, Math.Min(4, value)), RegistryValueKind.DWord);
+                    string v = k?.GetValue(name) as string;
+                    return string.IsNullOrEmpty(v) ? fallback : v;
                 }
             }
+            catch { return fallback; }
         }
 
+        private static void SetString(string name, string value)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(KeyPath))
+                    k.SetValue(name, value, RegistryValueKind.String);
+            }
+            catch { }
+        }
+
+        private static int GetInt(string name, int fallback)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(KeyPath))
+                {
+                    object v = k?.GetValue(name);
+                    if (v is int) return (int)v;
+                    string s = v as string;
+                    int n;
+                    if (int.TryParse(s, out n)) return n;
+                }
+            }
+            catch { }
+            return fallback;
+        }
+
+        private static void SetInt(string name, int value)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(KeyPath))
+                    k.SetValue(name, value, RegistryValueKind.DWord);
+            }
+            catch { }
+        }
+
+        /// <summary>界面主题：light / dark / system。</summary>
         public static string Theme
         {
             get
             {
-                try
+                string v = GetString("Theme", "light").Trim().ToLowerInvariant();
+                if (v == "dark" || v == "system") return v;
+                return "light";
+            }
+            set { SetString("Theme", ThemeManager.Normalize(value)); }
+        }
+
+        /// <summary>压缩对话框默认格式：7z/zip/tar/tar.gz/xz/bz2。</summary>
+        public static string DefaultFormat
+        {
+            get
+            {
+                string v = GetString("DefaultFormat", "zip").Trim().ToLowerInvariant();
+                switch (v)
                 {
-                    using (var k = Registry.CurrentUser.OpenSubKey(KeyPath))
-                    {
-                        string v = k?.GetValue("Theme") as string;
-                        return string.Equals(v, "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "light";
-                    }
+                    case "7z":
+                    case "zip":
+                    case "tar":
+                    case "tar.gz":
+                    case "xz":
+                    case "bz2":
+                        return v;
+                    default:
+                        return "zip";
                 }
-                catch { return "light"; }
             }
             set
             {
-                using (var k = Registry.CurrentUser.CreateSubKey(KeyPath))
-                {
-                    k.SetValue("Theme", string.Equals(value, "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "light", RegistryValueKind.String);
-                }
+                string v = (value ?? "").Trim().ToLowerInvariant();
+                if (v != "7z" && v != "zip" && v != "tar" && v != "tar.gz" && v != "xz" && v != "bz2") v = "zip";
+                SetString("DefaultFormat", v);
+            }
+        }
+
+        /// <summary>压缩对话框默认等级：0/1/3/5/7/9。</summary>
+        public static int DefaultLevel
+        {
+            get
+            {
+                int n = GetInt("DefaultLevel", 5);
+                if (n == 0 || n == 1 || n == 3 || n == 5 || n == 7 || n == 9) return n;
+                return 5;
+            }
+            set
+            {
+                int n = value;
+                if (n != 0 && n != 1 && n != 3 && n != 5 && n != 7 && n != 9) n = 5;
+                SetInt("DefaultLevel", n);
+            }
+        }
+
+        /// <summary>解压默认覆盖策略：ask/overwrite/skip/rename。</summary>
+        public static string ExtractOverwrite
+        {
+            get
+            {
+                string v = GetString("ExtractOverwrite", "ask").Trim().ToLowerInvariant();
+                if (v == "overwrite" || v == "skip" || v == "rename") return v;
+                return "ask";
+            }
+            set
+            {
+                string v = (value ?? "").Trim().ToLowerInvariant();
+                if (v != "overwrite" && v != "skip" && v != "rename") v = "ask";
+                SetString("ExtractOverwrite", v);
+            }
+        }
+
+        /// <summary>默认解压位置：subfolder（压缩包同名子文件夹）/ current（压缩包所在文件夹）。</summary>
+        public static string ExtractFolderMode
+        {
+            get
+            {
+                string v = GetString("ExtractFolderMode", "subfolder").Trim().ToLowerInvariant();
+                return v == "current" ? "current" : "subfolder";
+            }
+            set
+            {
+                SetString("ExtractFolderMode", string.Equals(value, "current", StringComparison.OrdinalIgnoreCase) ? "current" : "subfolder");
             }
         }
 

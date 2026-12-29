@@ -60,13 +60,13 @@ namespace SimpleZip.Services
         {
             get
             {
-                string key = "archive-ico:" + Settings.IconStyle;
+                string key = "archive-ico:style1";
                 lock (IconCache)
                 {
                     if (IconCache.TryGetValue(key, out var cached)) return cached;
                     try
                     {
-                        string p = Path.Combine(Settings.AppDir, "icons", "style" + Settings.IconStyle + ".ico");
+                        string p = AssocManager.DefaultIconPath();
                         if (!File.Exists(p)) p = Path.Combine(Settings.AppDir, "Assets", "app.ico");
                         if (!File.Exists(p)) p = System.Reflection.Assembly.GetExecutingAssembly().Location;
                         var bmp = new BitmapImage();

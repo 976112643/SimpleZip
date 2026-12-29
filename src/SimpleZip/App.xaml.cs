@@ -15,7 +15,8 @@ namespace SimpleZip
         {
             base.OnStartup(e);
             DispatcherUnhandledException += App_DispatcherUnhandledException;
-            try { ThemeManager.Apply(Settings.Theme, false); } catch { }
+            WindowActivation.PrepareProcess();
+            ThemeManager.Apply(Settings.Theme, true);
             string[] args = e.Args ?? new string[0];
             if (args.Length == 0)
             {
@@ -50,15 +51,6 @@ namespace SimpleZip
                     case "--unregister-assoc":
                         RunAdminAction(args, () => { AssocManager.UnregisterAll(); return 0; });
                         return;
-                    case "--icon-style":
-                        RunAdminAction(args, () =>
-                        {
-                            int style = 1;
-                            if (args.Length > 1) int.TryParse(args[1], out style);
-                            AssocManager.ApplyIconStyle(Math.Max(1, Math.Min(4, style)));
-                            return 0;
-                        });
-                        return;
                     case "--assoc-status":
                         Shutdown(AssocManager.CountAssociations());
                         return;
@@ -76,6 +68,8 @@ namespace SimpleZip
                                 new CompressDialog(new List<string>(), null, "zip");
                                 new ExtractDialog(new List<string>());
                                 new ProgressWindow("测试", "测试", new List<string>(), 0, null, null);
+                                new SettingsWindow();
+                                new ConfirmDialog("测试", "测试");
                                 win.Close();
                                 Shutdown(0);
                             }
@@ -156,6 +150,7 @@ namespace SimpleZip
             var win = new MainWindow(initialTarget);
             MainWindow = win;
             win.Show();
+            WindowActivation.Attach(win);
         }
 
         private void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

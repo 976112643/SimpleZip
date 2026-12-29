@@ -23,7 +23,7 @@ namespace SimpleZip
             InitializeComponent();
             _archives = (archives ?? Enumerable.Empty<string>()).Where(a => !string.IsNullOrEmpty(a)).ToList();
             _init = true;
-            OverwriteCombo.SelectedIndex = 0; // 覆盖前询问
+            SelectByTag(OverwriteCombo, Settings.ExtractOverwrite, 0);
             PathModeCombo.SelectedIndex = 0;  // 保留完整路径
             string first = _archives.FirstOrDefault() ?? "";
             string name = Path.GetFileName(first);
@@ -32,12 +32,32 @@ namespace SimpleZip
             if (string.IsNullOrEmpty(outputFolder))
             {
                 string dir = string.IsNullOrEmpty(first) ? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) : (Path.GetDirectoryName(first) ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-                string baseName = StripExt(name);
-                if (string.IsNullOrEmpty(baseName)) baseName = "解压文件";
-                outputFolder = Path.Combine(dir, baseName);
+                if (Settings.ExtractFolderMode == "current")
+                {
+                    outputFolder = dir;
+                }
+                else
+                {
+                    string baseName = StripExt(name);
+                    if (string.IsNullOrEmpty(baseName)) baseName = "解压文件";
+                    outputFolder = Path.Combine(dir, baseName);
+                }
             }
             TargetBox.Text = outputFolder.TrimEnd('\\') + "\\";
             _init = false;
+        }
+
+        private static void SelectByTag(ComboBox combo, string tag, int fallbackIndex)
+        {
+            for (int i = 0; i < combo.Items.Count; i++)
+            {
+                if (string.Equals((combo.Items[i] as ComboBoxItem)?.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    combo.SelectedIndex = i;
+                    return;
+                }
+            }
+            combo.SelectedIndex = fallbackIndex;
         }
 
         private static string FormatBadge(string path)
@@ -62,6 +82,7 @@ namespace SimpleZip
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            WindowActivation.Attach(this);
             TargetBox.Focus();
             TargetBox.CaretIndex = TargetBox.Text.Length;
             if (_archives.Count == 0) return;

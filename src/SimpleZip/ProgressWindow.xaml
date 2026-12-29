@@ -3,26 +3,20 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="简单压缩" Width="640" Height="392" WindowStartupLocation="CenterOwner"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="True" Background="{DynamicResource AppBgBrush}"
-        FontFamily="{StaticResource AppFont}" Foreground="{StaticResource TextBrush}"
+        FontFamily="{StaticResource AppFont}" Foreground="{DynamicResource TextBrush}"
         MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
     <Window.Resources>
         <Style x:Key="ProgressBarStyle" TargetType="ProgressBar">
             <Setter Property="Height" Value="10" />
-            <Setter Property="Background" Value="#E5E7EB" />
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource BorderBrushLight}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
                         <Border x:Name="Track" Background="{TemplateBinding Background}" CornerRadius="5" ClipToBounds="True">
                             <Grid>
-                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="5" Width="0">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                            <GradientStop Color="#0891B2" Offset="0" />
-                                            <GradientStop Color="#0EA5E9" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                </Border>
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="5" Width="0"
+                                        Background="{TemplateBinding Foreground}" />
                             </Grid>
                         </Border>
                     </ControlTemplate>
@@ -30,7 +24,7 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <Border BorderBrush="#D9D9D9" BorderThickness="1" Background="{DynamicResource AppBgBrush}">
+    <Border BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="1" Background="{DynamicResource AppBgBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="36" />
@@ -44,15 +38,15 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Image Grid.Column="0" Source="/Assets/style1.png" Width="18" Height="18" Margin="12,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
-                <TextBlock Grid.Column="1" x:Name="WindowTitleText" Text="正在压缩 - 简单压缩" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" x:Name="WindowTitleText" Text="正在压缩 - 简单压缩" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                 <Button Grid.Column="2" Style="{StaticResource TitleBarCloseButton}" Click="CloseButton_Click" ToolTip="关闭">
                     <Path Data="M0.8,0.8 L8.4,8.4 M8.4,0.8 L0.8,8.4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.1" Width="10" Height="10" />
                 </Button>
             </Grid>
 
-            <Border Grid.Row="1" Margin="18,4,18,18" Background="{DynamicResource PanelBrush}" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="10" Padding="24,20,24,16">
+            <Border Grid.Row="1" Margin="18,4,18,18" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrushLight}" BorderThickness="1" CornerRadius="10" Padding="24,20,24,16">
                 <Border.Effect>
-                    <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.10" Color="#1F2937" />
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.10" Color="#000000" />
                 </Border.Effect>
                 <Grid>
                     <Grid.RowDefinitions>
@@ -70,16 +64,16 @@
                     <StackPanel Grid.Row="0" Orientation="Horizontal">
                         <Image Source="/Assets/style1.png" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="HeadTitleText" Text="正在压缩 产品资料.zip" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-                            <TextBlock x:Name="HeadSubText" Text="正在处理..." FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" MaxWidth="480" />
+                            <TextBlock x:Name="HeadTitleText" Text="正在压缩 产品资料.zip" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock x:Name="HeadSubText" Text="正在处理..." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" MaxWidth="480" />
                         </StackPanel>
                     </StackPanel>
 
                     <!-- 百分比与字节 -->
                     <Grid Grid.Row="1" Margin="0,14,0,6">
-                        <TextBlock x:Name="PercentText" Text="0%" FontSize="30" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Bottom" />
-                        <TextBlock x:Name="BytesText" Text="0 B / 0 B" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,5">
-                            <Run x:Name="BytesDoneRun" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Text="0 B" /><Run Text=" / " /><Run x:Name="BytesTotalRun" Text="0 B" />
+                        <TextBlock x:Name="PercentText" Text="0%" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" />
+                        <TextBlock x:Name="BytesText" Text="0 B / 0 B" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,5">
+                            <Run x:Name="BytesDoneRun" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="0 B" /><Run Text=" / " /><Run x:Name="BytesTotalRun" Text="0 B" />
                         </TextBlock>
                     </Grid>
 
@@ -96,20 +90,20 @@
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0" Background="{DynamicResource HoverSoftBrush}" BorderBrush="{DynamicResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="10,6">
                             <StackPanel>
-                                <TextBlock Text="当前速度" FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" />
-                                <TextBlock x:Name="SpeedText" Text="—" FontSize="12.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                <TextBlock Text="当前速度" FontSize="10.5" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock x:Name="SpeedText" Text="—" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="2" Background="{DynamicResource HoverSoftBrush}" BorderBrush="{DynamicResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="10,6">
                             <StackPanel>
-                                <TextBlock Text="已用时间" FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" />
-                                <TextBlock x:Name="ElapsedText" Text="00:00:00" FontSize="12.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                <TextBlock Text="已用时间" FontSize="10.5" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock x:Name="ElapsedText" Text="00:00:00" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="4" Background="{DynamicResource HoverSoftBrush}" BorderBrush="{DynamicResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="10,6">
                             <StackPanel>
-                                <TextBlock Text="剩余时间" FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" />
-                                <TextBlock x:Name="RemainText" Text="—" FontSize="12.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                <TextBlock Text="剩余时间" FontSize="10.5" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock x:Name="RemainText" Text="—" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -117,22 +111,22 @@
                     <!-- 当前文件 -->
                     <Border Grid.Row="4" BorderBrush="{DynamicResource BorderBrushLight}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,10,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="M2.2 3 H7 L8.5 4.8 H15.8 V14.5 H2.2 Z" Fill="#EAF7F1" Stroke="#9AA7B2" StrokeThickness="1" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,7,0" />
-                            <TextBlock Text="当前文件：" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CurrentFileText" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="440" />
+                            <Path Data="M2.2 3 H7 L8.5 4.8 H15.8 V14.5 H2.2 Z" Fill="{DynamicResource AccentSoftBrush}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,7,0" />
+                            <TextBlock Text="当前文件：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="CurrentFileText" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="440" />
                         </StackPanel>
                     </Border>
 
                     <!-- 错误信息 -->
-                    <Border Grid.Row="5" x:Name="ErrorPanel" Visibility="Collapsed" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Margin="0,10,0,0" Padding="10,7">
-                        <TextBlock x:Name="ErrorText" Text="" FontSize="11.5" Foreground="#991B1B" TextWrapping="Wrap" MaxHeight="60" />
+                    <Border Grid.Row="5" x:Name="ErrorPanel" Visibility="Collapsed" Background="{DynamicResource DangerBgBrush}" BorderBrush="{DynamicResource DangerBorderBrush}" BorderThickness="1" CornerRadius="6" Margin="0,10,0,0" Padding="10,7">
+                        <TextBlock x:Name="ErrorText" Text="" FontSize="11.5" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap" MaxHeight="60" />
                     </Border>
 
                     <!-- 底部按钮 -->
                     <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
                         <Button x:Name="OpenFolderButton" Style="{StaticResource BaseButton}" Content="打开文件夹" Visibility="Collapsed" Margin="0,0,8,0" Click="OpenFolderButton_Click" />
-                        <Button x:Name="CancelButton" Style="{StaticResource BaseButton}" Content="取消" Width="78" Margin="0,0,8,0" Click="CancelButton_Click" />
-                        <Button x:Name="PauseButton" Style="{StaticResource PrimaryButton}" Width="88" Click="PauseButton_Click">
+                        <Button x:Name="CancelButton" Style="{StaticResource BaseButton}" Content="取消" Width="80" Margin="0,0,8,0" Click="CancelButton_Click" />
+                        <Button x:Name="PauseButton" Style="{StaticResource PrimaryButton}" Width="90" Click="PauseButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Path x:Name="PauseIcon" Data="M2,1.5 H4.8 V10.5 H2 Z M7.2,1.5 H10 V10.5 H7.2 Z" Fill="White" Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0" />
                                 <TextBlock x:Name="PauseText" Text="暂停" VerticalAlignment="Center" />
@@ -144,4 +138,3 @@
         </Grid>
     </Border>
 </Window>
-

@@ -55,9 +55,7 @@ foreach ($c in $copies) {
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'Lang'), (Join-Path $stage 'icons') | Out-Null
 Copy-Item (Join-Path $root 'assets\lang\zh-cn.txt') (Join-Path $stage 'Lang\zh-cn.txt') -Force
-foreach ($i in 1..4) {
-    Copy-Item (Join-Path $root "assets\icons\style$i.ico") (Join-Path $stage "icons\style$i.ico") -Force
-}
+Copy-Item (Join-Path $root 'assets\icons\style1.ico') (Join-Path $stage 'icons\style1.ico') -Force
 
 # ---- 便携 zip ----
 $zipPath = Join-Path $rel 'SimpleZip-26.06-win64.zip'

@@ -2,7 +2,7 @@
 
 面向 Windows 10/11 x64 的压缩软件，WPF（.NET Framework 4.6.2）+ WPF-UI 4.3 界面，
 内置 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展（`7-zip.dll`）。
-界面采用 Win11 Fluent 2 浅色风格与冷青强调色，默认简体中文，支持深色主题与 4 种压缩包图标样式。
+界面采用 Win11 Fluent 2 风格与冷青强调色，默认简体中文，支持浅色、深色与跟随系统主题，压缩包使用默认图标。
 
 ## 交付产物
 
@@ -20,7 +20,7 @@
 - 写入 24 个压缩包扩展名关联与 `7-zip.dll` 原生 Shell 扩展（HKLM 64 位）；
 - 清理 `HKCU\Software\Classes` 下旧的同名用户级覆盖注册（避免遮蔽 HKLM）；
 - 注册后校验 Shell 扩展注册，并以原用户身份重启资源管理器使右键菜单立即生效；
-- 写入默认偏好（`HKCU\Software\SimpleZip\IconStyle = 1`、`Theme = light`，已有不覆盖）；
+- 写入默认偏好（`HKCU\Software\SimpleZip\Theme = light`，已有不覆盖）；
 - 创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）；
 - 注册失败时给出明确中文提示与修复命令。
 - 卸载时清理 24 个扩展名关联、`7-zip.dll` Shell 扩展注册与程序文件；
@@ -35,11 +35,16 @@
   仅添加新文件）；排除通配符；线程数；7Z 字典与单词大小；AES-256 密码加密（7Z / ZIP）。
 - 解压到指定文件夹：压缩包摘要、目标目录、覆盖策略（询问/覆盖全部/跳过已存在/自动重命名）、
   保留路径/无路径、密码、解压后打开目标文件夹。
+- 一键解压前探测：包内文件数超过 5 个，或解压后超过 20 GB，或超过 4 GB 且压缩比高于 100:1
+  （疑似压缩炸弹）时弹出中文确认框；确认框与主窗口/对话框均自动置前显示。
 - 进度窗口：百分比、已处理/总量、速度、耗时、剩余时间、当前文件；暂停/继续与取消；
   完成后可打开文件夹。
-- 资源管理器集成：右键 `简单压缩` 子菜单；多选（含文件与文件夹混合）压成一个包；
-  “添加到 压缩包.7z / .zip”一步生成；压缩包解压到指定文件夹/当前文件夹/打开。
-- 压缩包图标样式 1~4（工具菜单，立即刷新资源管理器）；浅色/深色主题。
+- 资源管理器集成：右键 `简单压缩` 子菜单（末尾为 `指定格式打开` 二级菜单，不含邮件压缩项）；
+  多选（含文件与文件夹混合）压成一个包；“添加到 压缩包.7z / .zip”一步生成；
+  压缩包解压到指定文件夹/当前文件夹/打开。
+- 压缩包图标固定使用默认样式，关联 ProgID 的 DefaultIcon 在安装、修复时均指向默认图标。
+- 设置窗口：外观（浅色/深色/跟随系统）、压缩默认格式与等级、解压默认覆盖策略与默认解压位置、
+  文件关联与右键菜单状态/修复、关于；工具菜单与主题子菜单同步提供入口。
 - 24 个扩展名：`7z zip rar tar gz tgz bz2 tbz tbz2 xz txz cab iso wim lzh arj cpio deb rpm vhd vhdx dmg msi 001`。
 
 ## 系统要求
@@ -71,7 +76,7 @@ src\SimpleZip\         WPF 工程（界面、对话框、服务、资源）
 engine\                7z.exe / 7z.dll / 7-zip.dll
 install\SimpleZip.iss  Inno Setup 安装脚本
 scripts\               build.ps1 / install.ps1
-assets\                图标样式、语言文件、许可文本
+assets\                应用图标、语言文件、许可文本
 docs\Release-README.txt 随安装包发布的最终用户说明
 prototype\             已确认的界面原型（HTML/PNG）
 7zip\                  7-Zip 26.06 源码（已修改 SimpleZip 调用名并重编 Shell 扩展）
@@ -84,8 +89,7 @@ release\               安装包、便携包、发布目录与 SHA256SUMS.txt
 SimpleZip.exe --register-assoc        注册/修复 24 个关联与 Shell 扩展（管理员）
 SimpleZip.exe --unregister-assoc      移除关联与 Shell 扩展（管理员，仅清理指向当前目录的注册）
 SimpleZip.exe --assoc-status          查询已生效关联数量（退出码 0~24）
-SimpleZip.exe --icon-style 1|2|3|4    切换压缩包图标样式（管理员）
-SimpleZip.exe --theme light|dark      设置默认主题
+SimpleZip.exe --theme light|dark|system 设置默认主题
 SimpleZip.exe "<压缩包或文件夹>"        启动主窗口并打开目标
 ```
 

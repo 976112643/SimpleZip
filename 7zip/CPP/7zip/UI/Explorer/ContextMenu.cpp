@@ -44,9 +44,7 @@ using namespace NWindows;
 using namespace NFile;
 using namespace NDir;
 
-#ifndef UNDER_CE
-#define EMAIL_SUPPORT 1
-#endif
+// 邮件压缩菜单项已移除（不再定义 EMAIL_SUPPORT）
 
 extern LONG g_DllRefCount;
 
@@ -649,11 +647,13 @@ Z7_COMWF_B CZipContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu,
 
   ODS("### 50")
   
+  HMENU cascadedMenu = NULL;
   if (ci.Cascaded.Val)
   {
     if (hMenu)
     if (!popupMenu.CreatePopup())
       return RETURN_WIN32_LastError_AS_HRESULT();
+    cascadedMenu = (HMENU)popupMenu;
     menuDestroyer.Attach(popupMenu);
 
     /* 9.31: we commented the following code. Probably we don't need.
@@ -750,43 +750,7 @@ Z7_COMWF_B CZipContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu,
         AddCommand(kOpen, mainString, cmi);
         MyInsertMenu(popupMenu, subIndex++, currentCommandID++, mainString, bitmap);
       }
-      if ((contextMenuFlags & NContextMenuFlags::kOpenAs) != 0
-          // && (!thereIsMainOpenItem || !FindExt(kNoOpenAsExtensions, fi0.Name))
-          && hMenu // we want to reduce number of menu items below 16
-          )
-      {
-        CMenu subMenu;
-        if (!hMenu || subMenu.CreatePopup())
-        {
-          MyAddSubMenu(_commandMap, kOpenCascadedVerb, popupMenu, subIndex++, currentCommandID++, LangString(IDS_CONTEXT_OPEN), subMenu, bitmap);
-          _commandMap.Back().CtxCommandType = CtxCommandType_OpenRoot;
-
-          UINT subIndex2 = 0;
-          for (unsigned i = (thereIsMainOpenItem ? 1 : 0); i < Z7_ARRAY_SIZE(kOpenTypes); i++)
-          {
-            CCommandMapItem cmi;
-            if (i == 0)
-              FillCommand(kOpen, mainString, cmi);
-            else
-            {
-              mainString = kOpenTypes[i];
-              cmi.CommandInternalID = kOpen;
-              cmi.Verb = kMainVerb;
-              cmi.Verb += ".Open.";
-              cmi.Verb += mainString;
-              // cmi.HelpString = cmi.Verb;
-              cmi.ArcType = mainString;
-              cmi.CtxCommandType = CtxCommandType_OpenChild;
-            }
-            _commandMap.Add(cmi);
-            Set_UserString_in_LastCommand(mainString);
-            MyInsertMenu(subMenu, subIndex2++, currentCommandID++, mainString, bitmap);
-          }
-
-          subMenu.Detach();
-        }
       }
-    }
   }
 
   ODS("### 150")
@@ -1137,6 +1101,56 @@ Z7_COMWF_B CZipContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu,
         ODS("### 380")
       }
       
+      subMenu.Detach();
+    }
+  }
+
+  // “指定格式打开”子菜单：放在“简单压缩”级联菜单末尾（低于 CRC SHA 等所有项）
+  if (_fileNames.Size() == 1
+      && !fi0.IsDir() && DoNeedExtract(fs2us(fi0.Name), finder)
+      && (contextMenuFlags & NContextMenuFlags::kOpenAs) != 0
+      && hMenu
+      && currentCommandID + 14 <= commandIDLast)
+  {
+    const bool thereIsMainOpenItem = ((contextMenuFlags & NContextMenuFlags::kOpen) != 0);
+    CMenu subMenu;
+    if (subMenu.CreatePopup())
+    {
+      // CRC SHA 构建时会重新 Attach popupMenu 到顶层 hMenu，这里固定使用级联子菜单句柄
+      CMenu parentMenu;
+      CMenu *targetMenu = &popupMenu;
+      if (ci.Cascaded.Val && cascadedMenu)
+      {
+        parentMenu.Attach(cascadedMenu);
+        targetMenu = &parentMenu;
+      }
+      if (ci.Cascaded.Val)
+        subIndex = (UINT)targetMenu->GetItemCount();
+      MyAddSubMenu(_commandMap, kOpenCascadedVerb, *targetMenu, subIndex++, currentCommandID++,
+          (UString)L"\u6307\u5B9A\u683C\u5F0F\u6253\u5F00", subMenu, bitmap);
+      _commandMap.Back().CtxCommandType = CtxCommandType_OpenRoot;
+
+      UINT subIndex2 = 0;
+      for (unsigned i = (thereIsMainOpenItem ? 1 : 0); i < Z7_ARRAY_SIZE(kOpenTypes); i++)
+      {
+        CCommandMapItem cmi;
+        if (i == 0)
+          FillCommand(kOpen, mainString, cmi);
+        else
+        {
+          mainString = kOpenTypes[i];
+          cmi.CommandInternalID = kOpen;
+          cmi.Verb = kMainVerb;
+          cmi.Verb += ".Open.";
+          cmi.Verb += mainString;
+          cmi.ArcType = mainString;
+          cmi.CtxCommandType = CtxCommandType_OpenChild;
+        }
+        _commandMap.Add(cmi);
+        Set_UserString_in_LastCommand(mainString);
+        MyInsertMenu(subMenu, subIndex2++, currentCommandID++, mainString, bitmap);
+      }
+
       subMenu.Detach();
     }
   }

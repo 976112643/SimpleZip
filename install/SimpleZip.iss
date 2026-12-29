@@ -60,7 +60,6 @@ Name: "{group}\卸载 简单压缩"; Filename: "{uninstallexe}"
 
 [Registry]
 ; 默认偏好（已存在时不覆盖，保留用户设置）
-Root: HKCU; Subkey: "Software\SimpleZip"; ValueType: dword; ValueName: "IconStyle"; ValueData: "1"; Flags: createvalueifdoesntexist
 Root: HKCU; Subkey: "Software\SimpleZip"; ValueType: string; ValueName: "Theme"; ValueData: "light"; Flags: createvalueifdoesntexist
 
 [Code]
@@ -221,7 +220,7 @@ begin
   end
   else if CurUninstallStep = usPostUninstall then
   begin
-    if (not WizardSilent) and (MsgBox('是否保留您的用户偏好设置（主题、压缩包图标样式等）？' + #13#10 + '选择“是”保留，选择“否”一并删除。', mbConfirmation, MB_YESNO) = IDNO) then
+    if (not WizardSilent) and (MsgBox('是否保留您的用户偏好设置（主题、压缩与解压默认项等）？' + #13#10 + '选择“是”保留，选择“否”一并删除。', mbConfirmation, MB_YESNO) = IDNO) then
       RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\SimpleZip');
   end;
 end;

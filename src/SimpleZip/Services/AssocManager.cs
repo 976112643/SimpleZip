@@ -9,7 +9,7 @@ using System.Threading;
 
 namespace SimpleZip.Services
 {
-    /// <summary>文件关联、原生 Shell 扩展注册与图标样式切换。</summary>
+    /// <summary>文件关联与原生 Shell 扩展注册（DefaultIcon 固定使用默认图标）。</summary>
     public static class AssocManager
     {
         public static readonly string[] Extensions =
@@ -56,31 +56,15 @@ namespace SimpleZip.Services
             return writable ? Registry.CurrentUser.CreateSubKey(ClassesPath) : Registry.CurrentUser.OpenSubKey(ClassesPath);
         }
 
-        public static string IconPath(int style)
+        /// <summary>压缩包图标固定使用默认样式（style1.ico）。</summary>
+        public static string DefaultIconPath()
         {
-            if (style < 1 || style > 4) style = 1;
-            string p = Path.Combine(Settings.AppDir, "icons", "style" + style + ".ico");
+            string p = Path.Combine(Settings.AppDir, "icons", "style1.ico");
             if (File.Exists(p)) return p;
             // 开发目录回退
-            string dev = Path.Combine(Settings.EngineDir, "assets", "icons", "style" + style + ".ico");
+            string dev = Path.Combine(Settings.EngineDir, "assets", "icons", "style1.ico");
             if (File.Exists(dev)) return dev;
             return Path.Combine(Settings.AppDir, "SimpleZip.exe");
-        }
-
-        public static void ApplyIconStyle(int style)
-        {
-            if (style < 1 || style > 4) style = 1;
-            Settings.IconStyle = style;
-            string icon = IconPath(style) + ",0";
-            foreach (string ext in Extensions)
-            {
-                using (var b = OpenBase(true))
-                using (var k = b.CreateSubKey(ProgId(ext) + @"\DefaultIcon"))
-                {
-                    k?.SetValue("", icon, RegistryValueKind.String);
-                }
-            }
-            NotifyShell();
         }
 
         public static void NotifyShell()
@@ -260,7 +244,7 @@ namespace SimpleZip.Services
             ClearUserScopedOverrides();
             string exe = Path.Combine(Settings.AppDir, "SimpleZip.exe");
             string dll = Path.Combine(Settings.AppDir, "7-zip.dll");
-            string icon = IconPath(Settings.IconStyle) + ",0";
+            string icon = DefaultIconPath() + ",0";
             using (var classes = OpenBase(true))
             {
                 foreach (string ext in Extensions)
@@ -307,7 +291,7 @@ namespace SimpleZip.Services
                 using (var k = Registry.CurrentUser.CreateSubKey(@"Software\SimpleZip"))
                 {
                     if (k.GetValue("Theme") == null) k.SetValue("Theme", "light", RegistryValueKind.String);
-                    if (k.GetValue("IconStyle") == null) k.SetValue("IconStyle", Settings.IconStyle, RegistryValueKind.DWord);
+                    try { k.DeleteValue("IconStyle", false); } catch { }
                 }
             }
             catch { }

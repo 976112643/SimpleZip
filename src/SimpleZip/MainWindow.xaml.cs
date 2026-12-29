@@ -75,15 +75,16 @@ namespace SimpleZip
                     int corner = 2; // DWMWCP_ROUND
                     DwmSetWindowAttribute(hwnd, 33, ref corner, sizeof(int));
                 }
-                int dark = Settings.Theme == "dark" ? 1 : 0;
+                int dark = ThemeManager.IsDark ? 1 : 0;
                 DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+                DwmSetWindowAttribute(hwnd, 19, ref dark, sizeof(int));
             }
             catch { }
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            ThemeManager.Apply(Settings.Theme, false);
+            ThemeManager.Apply(Settings.Theme, true);
             UpdateMenuChecks();
             string start = _initialTarget;
             if (string.IsNullOrEmpty(start))
@@ -92,6 +93,7 @@ namespace SimpleZip
             }
             NavigateInitial(start);
             UpdateMaximizeIcon();
+            WindowActivation.Attach(this);
         }
 
         private void NavigateInitial(string start)
@@ -538,7 +540,7 @@ namespace SimpleZip
                 MessageBox.Show(this, "当前文件夹为空，没有可压缩的内容。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            var dlg = new CompressDialog(inputs, null, "zip") { Owner = this };
+            var dlg = new CompressDialog(inputs, null, null) { Owner = this };
             if (dlg.ShowDialog() == true && dlg.ResultOptions != null)
             {
                 var res = JobRunner.RunCompress(this, dlg.ResultOptions);
@@ -794,7 +796,7 @@ namespace SimpleZip
                 {
                     var r = MessageBox.Show(this, "修复压缩包关联与右键菜单需要管理员权限，是否立即请求提升权限？", "简单压缩", MessageBoxButton.YesNo, MessageBoxImage.Question);
                     if (r != MessageBoxResult.Yes) return;
-                    if (!AssocManager.TryRunElevated("--register-assoc", out int code, out string err))
+                    if (!AssocManager.TryRunElevated("--register-assoc --no-restart", out int code, out string err))
                     {
                         MessageBox.Show(this, "无法获得管理员权限：" + err + "\n\n请右键单击 SimpleZip.exe 选择“以管理员身份运行”，或重新运行安装器勾选“修复关联与右键菜单”。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
@@ -804,11 +806,13 @@ namespace SimpleZip
                         MessageBox.Show(this, "修复失败（退出码 " + code + "）。请关闭正在占用 7-zip.dll 的资源管理器窗口或压缩软件后重试，或重新运行安装器。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
+                    AssocManager.RestartExplorer();
                     n = AssocManager.CountAssociations();
                 }
                 else
                 {
                     n = AssocManager.RegisterAll();
+                    AssocManager.RestartExplorer();
                 }
                 MessageBox.Show(this, string.Format("已修复文件关联与资源管理器右键菜单。\n当前已生效压缩包关联：{0}/24。", n), "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -851,55 +855,44 @@ namespace SimpleZip
             int n = AssocManager.CountAssociations();
             bool shell = AssocManager.ShellExtensionRegistered();
             bool admin = AssocManager.IsAdministrator;
+            string themeName = Settings.Theme == "dark" ? "深色" : (Settings.Theme == "system" ? "跟随系统" : "浅色");
             MessageBox.Show(this,
-                string.Format("压缩包文件关联：已生效 {0}/24\n资源管理器右键菜单（7-zip.dll）：{1}\n图标样式：样式 {2}\n主题：{3}\n当前权限：{4}",
-                    n, shell ? "已注册" : "未注册", Settings.IconStyle, Settings.Theme == "dark" ? "深色" : "浅色", admin ? "管理员" : "普通用户"),
+                string.Format("压缩包文件关联：已生效 {0}/24\n资源管理器右键菜单（7-zip.dll）：{1}\n主题：{2}\n当前权限：{3}",
+                    n, shell ? "已注册" : "未注册", themeName, admin ? "管理员" : "普通用户"),
                 "文件关联状态", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        private void IconStyle_Click(object sender, RoutedEventArgs e)
+        private void MenuSettings_Click(object sender, RoutedEventArgs e)
         {
-            int style = 1;
-            int.TryParse((sender as MenuItem)?.Tag as string, out style);
-            try
-            {
-                if (!AssocManager.IsAdministrator)
-                {
-                    if (!AssocManager.TryRunElevated("--icon-style " + style, out int code, out string err))
-                    {
-                        MessageBox.Show(this, "切换图标样式需要管理员权限：" + err + "\n\n请右键以管理员身份运行本程序。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-                    if (code != 0) { MessageBox.Show(this, "切换图标样式失败。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                }
-                else AssocManager.ApplyIconStyle(style);
-                UpdateMenuChecks();
-                RefreshList();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "切换图标样式失败：" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            var win = new SettingsWindow { Owner = this };
+            win.ShowDialog();
+            RefreshFromSettings();
+        }
+
+        /// <summary>设置窗口修改后立即同步主窗口。</summary>
+        public void RefreshFromSettings()
+        {
+            ThemeManager.Apply(Settings.Theme, true);
+            UpdateMenuChecks();
+            ApplyWindowChrome();
+            RefreshList();
         }
 
         private void Theme_Click(object sender, RoutedEventArgs e)
         {
             string theme = (sender as MenuItem)?.Tag as string ?? "light";
             Settings.Theme = theme;
-            ThemeManager.Apply(theme, true);
+            ThemeManager.Apply(Settings.Theme, true);
             UpdateMenuChecks();
             ApplyWindowChrome();
         }
 
         private void UpdateMenuChecks()
         {
-            int style = Settings.IconStyle;
-            IconStyle1Item.IsChecked = style == 1;
-            IconStyle2Item.IsChecked = style == 2;
-            IconStyle3Item.IsChecked = style == 3;
-            IconStyle4Item.IsChecked = style == 4;
-            ThemeLightItem.IsChecked = Settings.Theme != "dark";
-            ThemeDarkItem.IsChecked = Settings.Theme == "dark";
+            string theme = Settings.Theme;
+            ThemeLightItem.IsChecked = theme == "light";
+            ThemeDarkItem.IsChecked = theme == "dark";
+            ThemeSystemItem.IsChecked = theme == "system";
         }
 
         private void MenuAbout_Click(object sender, RoutedEventArgs e)

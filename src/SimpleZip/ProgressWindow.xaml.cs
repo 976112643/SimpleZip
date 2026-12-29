@@ -61,6 +61,7 @@ namespace SimpleZip
 
         private void ProgressWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            WindowActivation.Attach(this);
             if (!_autoStart) return;
             StartJob();
         }

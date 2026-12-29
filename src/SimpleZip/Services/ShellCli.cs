@@ -179,7 +179,7 @@ namespace SimpleZip.Services
             if (string.IsNullOrEmpty(fmt))
             {
                 if (!string.IsNullOrEmpty(archiveArg) && ArchiveTypes.IsArchive(archiveArg)) fmt = SevenZip.FormatFromExtension(archiveArg);
-                else fmt = "7z";
+                else fmt = showDialog ? Settings.DefaultFormat : "7z";
             }
             string archivePath = archiveArg;
             if (addExt && !string.IsNullOrEmpty(archivePath))
@@ -249,11 +249,14 @@ namespace SimpleZip.Services
             }
             else
             {
+                string archiveDir = Path.GetDirectoryName(archives[0]) ?? Environment.CurrentDirectory;
                 if (string.IsNullOrWhiteSpace(outFolder))
                 {
                     // “解压到当前文件夹”：解压到压缩包所在目录
-                    target = Path.GetDirectoryName(archives[0]) ?? Environment.CurrentDirectory;
+                    target = archiveDir;
                 }
+                if (!ConfirmOneClickExtract(archives, target, archiveDir))
+                    return 0;
                 var opt = new ExtractOptions
                 {
                     Archives = archives,
@@ -266,6 +269,78 @@ namespace SimpleZip.Services
                 var res = JobRunner.RunExtract(null, opt);
                 return res != null && res.Success ? 0 : 1;
             }
+        }
+
+        /// <summary>
+        /// 一键解压前探测：包内文件数超过 5 个时确认；解压后 >20GB，或 >4GB 且压缩比 >100:1 时按可疑压缩包炸弹额外确认。
+        /// </summary>
+        private static bool ConfirmOneClickExtract(List<string> archives, string target, string archiveDir)
+        {
+            const int countThreshold = 5;
+            const long bombLargeBytes = 4L * 1024 * 1024 * 1024;
+            const long bombHugeBytes = 20L * 1024 * 1024 * 1024;
+            int totalFiles = 0;
+            long totalSize = 0;
+            long totalPacked = 0;
+            foreach (string arc in archives)
+            {
+                try
+                {
+                    var l = SevenZip.ListArchive(arc);
+                    totalFiles += l.FileCount;
+                    totalSize += l.TotalSize;
+                    long packed = l.TotalPacked > 0 ? l.TotalPacked : l.PhysicalSize;
+                    if (packed <= 0 && File.Exists(arc))
+                    {
+                        try { packed = new FileInfo(arc).Length; } catch { }
+                    }
+                    totalPacked += Math.Max(0, packed);
+                }
+                catch { }
+            }
+            double ratio = totalPacked > 0 ? (double)totalSize / totalPacked : 0;
+            bool highRatio = totalSize > bombLargeBytes && ratio > 100.0;
+            bool huge = totalSize > bombHugeBytes;
+            bool bomb = highRatio || huge;
+            bool tooMany = totalFiles > countThreshold;
+            if (!tooMany && !bomb) return true;
+
+            string dest;
+            try
+            {
+                string t = Path.GetFullPath(target).TrimEnd('\\');
+                string d = Path.GetFullPath(archiveDir).TrimEnd('\\');
+                dest = string.Equals(t, d, StringComparison.OrdinalIgnoreCase) ? "当前文件夹" : ("目标文件夹“" + target.TrimEnd('\\') + "”");
+            }
+            catch { dest = "目标文件夹“" + (target ?? "") + "”"; }
+
+            string sizeText = totalSize > 0 ? ProgressWindow.FormatBytes(totalSize) : null;
+            string msg;
+            if (tooMany)
+            {
+                msg = "压缩包包含 " + totalFiles + " 个文件";
+                if (!string.IsNullOrEmpty(sizeText)) msg += "，解压后约 " + sizeText;
+                msg += "，将解压到" + dest + "，是否继续？";
+            }
+            else
+            {
+                msg = "压缩包解压后约 " + (sizeText ?? "未知大小") + "，将解压到" + dest + "，是否继续？";
+            }
+            if (bomb)
+            {
+                var sb = new StringBuilder();
+                sb.Append(msg);
+                sb.Append("\n\n");
+                if (highRatio)
+                    sb.Append("该压缩包解压后体积超过 4 GB 且压缩比高于 100:1，可能存在异常。");
+                else
+                    sb.Append("该压缩包解压后大小超过 20 GB，占用空间较大。");
+                sb.Append("请确认来源可信并确保目标磁盘空间充足。");
+                msg = sb.ToString();
+            }
+
+            var dlg = new SimpleZip.ConfirmDialog("确认解压", msg, "继续解压", "取消");
+            return dlg.ShowDialog() == true && dlg.Confirmed;
         }
 
         private static int RunTest(List<string> archives, bool showDialog)
