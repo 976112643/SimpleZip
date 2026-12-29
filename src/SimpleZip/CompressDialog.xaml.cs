@@ -1,0 +1,394 @@
+using Microsoft.Win32;
+using SimpleZip.Services;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace SimpleZip
+{
+    public partial class CompressDialog : Window
+    {
+        private readonly List<string> _inputs;
+        private bool _init;
+        private bool _syncPwd;
+        public CompressOptions ResultOptions { get; private set; }
+
+        public CompressDialog(IEnumerable<string> inputs, string archivePath = null, string format = null)
+        {
+            InitializeComponent();
+            _inputs = (inputs ?? Enumerable.Empty<string>()).Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
+            _init = true;
+            int cpus = Environment.ProcessorCount;
+            ThreadBox.Text = cpus.ToString();
+            CpuHintText.Text = "/ " + cpus + " 个逻辑处理器";
+            DictionaryCombo.SelectedIndex = 4; // 32 MB
+            WordCombo.SelectedIndex = 1;       // 32
+            LevelCombo.SelectedIndex = 3;      // 5 标准压缩
+            UpdateCombo.SelectedIndex = 0;
+            PathModeCombo.SelectedIndex = 0;
+            FormatCombo.SelectedIndex = 1;     // ZIP 默认，与原型一致
+
+            string fmt = (format ?? "").ToLowerInvariant();
+            if (string.IsNullOrEmpty(archivePath))
+            {
+                archivePath = SuggestArchivePath(_inputs, fmt);
+            }
+            if (string.IsNullOrEmpty(fmt))
+            {
+                string ext = Path.GetExtension(archivePath ?? "").ToLowerInvariant();
+                if (ext == ".7z") fmt = "7z";
+                else if (ext == ".zip") fmt = "zip";
+                else if (ext == ".tar") fmt = "tar";
+                else if (ext == ".xz") fmt = "xz";
+                else if (ext == ".bz2") fmt = "bz2";
+                else if ((archivePath ?? "").ToLowerInvariant().EndsWith(".tar.gz") || (archivePath ?? "").ToLowerInvariant().EndsWith(".tgz")) fmt = "tar.gz";
+                else fmt = "zip";
+            }
+            SelectFormat(fmt);
+            ArchivePathBox.Text = archivePath;
+            _init = false;
+            UpdateFormatUI();
+            if (CurrentFormat != "7z")
+            {
+                DictionaryCombo.SelectedIndex = 0;
+                WordCombo.SelectedIndex = 0;
+            }
+            _init = true;
+        }
+
+        public static string SuggestArchivePath(List<string> inputs, string format = "zip")
+        {
+            string ext = SevenZip.FormatExt(string.IsNullOrEmpty(format) ? "zip" : format);
+            if (inputs == null || inputs.Count == 0)
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "新建压缩包" + ext);
+            string first = inputs[0];
+            string dir;
+            string baseName;
+            if (inputs.Count == 1)
+            {
+                if (Directory.Exists(first)) { dir = Path.GetDirectoryName(first.TrimEnd('\\')); baseName = Path.GetFileName(first.TrimEnd('\\')); }
+                else { dir = Path.GetDirectoryName(first); baseName = Path.GetFileNameWithoutExtension(first); }
+            }
+            else
+            {
+                var dirs = inputs.Select(p =>
+                {
+                    if (Directory.Exists(p)) return Path.GetDirectoryName(p.TrimEnd('\\'));
+                    return Path.GetDirectoryName(p);
+                }).Where(d => !string.IsNullOrEmpty(d)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (dirs.Count == 1) { dir = dirs[0]; baseName = Path.GetFileName(dir.TrimEnd('\\')); }
+                else { dir = dirs.FirstOrDefault() ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments); baseName = "压缩包"; }
+            }
+            if (string.IsNullOrEmpty(dir)) dir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            return Path.Combine(dir, baseName + ext);
+        }
+
+        private void SelectFormat(string fmt)
+        {
+            for (int i = 0; i < FormatCombo.Items.Count; i++)
+            {
+                if (string.Equals((FormatCombo.Items[i] as ComboBoxItem)?.Tag as string, fmt, StringComparison.OrdinalIgnoreCase))
+                {
+                    FormatCombo.SelectedIndex = i;
+                    return;
+                }
+            }
+            FormatCombo.SelectedIndex = 1;
+        }
+
+        private string CurrentFormat
+        {
+            get { return ((FormatCombo.SelectedItem as ComboBoxItem)?.Tag as string) ?? "zip"; }
+        }
+
+        private static string Tag(ComboBox cb)
+        {
+            return (cb.SelectedItem as ComboBoxItem)?.Tag as string;
+        }
+
+        private void UpdateFormatUI()
+        {
+            string fmt = CurrentFormat;
+            string method, desc;
+            switch (fmt)
+            {
+                case "7z": method = "LZMA2"; desc = "LZMA2"; break;
+                case "zip": method = "Deflate"; desc = "Deflate"; break;
+                case "tar": method = "仅打包"; desc = "TAR"; break;
+                case "tar.gz": method = "GZip"; desc = "GZip"; break;
+                case "xz": method = "XZ"; desc = "XZ"; break;
+                case "bz2": method = "BZip2"; desc = "BZip2"; break;
+                default: method = "Deflate"; desc = "Deflate"; break;
+            }
+            MethodItem.Content = method;
+            FormatBadgeText.Text = SevenZip.FormatDisplay(fmt) + " · " + desc;
+            bool canDict = fmt == "7z";
+            DictionaryCombo.IsEnabled = canDict;
+            WordCombo.IsEnabled = canDict;
+            if (!canDict && _init)
+            {
+                DictionaryCombo.SelectedIndex = 0;
+                WordCombo.SelectedIndex = 0;
+            }
+            LevelCombo.IsEnabled = fmt != "tar";
+            if (!string.IsNullOrWhiteSpace(ResultOptions?.Password) || PasswordBox.Password.Length > 0)
+            {
+                // 密码保持可用；TAR 不支持加密，由运行前校验处理
+            }
+        }
+
+        private void FormatCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_init) return;
+            UpdateFormatUI();
+            if (_init) SyncExtension();
+        }
+
+        private static readonly string[] KnownExts = { ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz", ".tar.xz", ".txz", ".tar", ".7z", ".zip", ".xz", ".bz2", ".gz" };
+
+        private string StripKnownExt(string path)
+        {
+            string lower = path.ToLowerInvariant();
+            foreach (string ext in KnownExts)
+                if (lower.EndsWith(ext)) return path.Substring(0, path.Length - ext.Length);
+            return path;
+        }
+
+        private void SyncExtension()
+        {
+            string p = ArchivePathBox.Text.Trim();
+            if (string.IsNullOrEmpty(p)) return;
+            string lower = p.ToLowerInvariant();
+            bool hasKnown = KnownExts.Any(ext => lower.EndsWith(ext));
+            if (!hasKnown)
+            {
+                // 用户输入的是普通文件名（如 .txt 或没有扩展名）时不强制追加
+                string ext = Path.GetExtension(p);
+                if (!string.IsNullOrEmpty(ext)) return;
+            }
+            string newPath = StripKnownExt(p) + SevenZip.FormatExt(CurrentFormat);
+            if (!string.Equals(newPath, p, StringComparison.OrdinalIgnoreCase))
+                ArchivePathBox.Text = newPath;
+        }
+
+        private void ArchivePathBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            string p = ArchivePathBox.Text.Trim();
+            if (string.IsNullOrEmpty(p)) return;
+            string lower = p.ToLowerInvariant();
+            string fmt = null;
+            if (lower.EndsWith(".tar.gz") || lower.EndsWith(".tgz")) fmt = "tar.gz";
+            else if (lower.EndsWith(".7z")) fmt = "7z";
+            else if (lower.EndsWith(".zip")) fmt = "zip";
+            else if (lower.EndsWith(".tar")) fmt = "tar";
+            else if (lower.EndsWith(".xz") || lower.EndsWith(".txz")) fmt = "xz";
+            else if (lower.EndsWith(".bz2") || lower.EndsWith(".tbz") || lower.EndsWith(".tbz2")) fmt = "bz2";
+            if (fmt != null && fmt != CurrentFormat)
+            {
+                _init = false;
+                SelectFormat(fmt);
+                UpdateFormatUI();
+                _init = true;
+            }
+        }
+
+        private void BrowseButton_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new SaveFileDialog
+            {
+                Title = "选择压缩文件名",
+                FileName = Path.GetFileName(ArchivePathBox.Text),
+                InitialDirectory = SafeDir(ArchivePathBox.Text),
+                Filter = "ZIP 压缩文件 (*.zip)|*.zip|7Z 压缩文件 (*.7z)|*.7z|TAR.GZ 压缩文件 (*.tar.gz)|*.tar.gz|TAR 归档 (*.tar)|*.tar|XZ 压缩文件 (*.xz)|*.xz|BZ2 压缩文件 (*.bz2)|*.bz2|所有文件 (*.*)|*.*",
+                OverwritePrompt = false
+            };
+            if (dlg.ShowDialog(this) == true)
+            {
+                ArchivePathBox.Text = dlg.FileName;
+                ArchivePathBox_LostFocus(null, null);
+            }
+        }
+
+        private static string SafeDir(string path)
+        {
+            try
+            {
+                string d = Path.GetDirectoryName(path);
+                return (!string.IsNullOrEmpty(d) && Directory.Exists(d)) ? d : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            }
+            catch { return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory); }
+        }
+
+        // ---- 密码同步 ----
+        private void PasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            if (_syncPwd) return;
+            _syncPwd = true;
+            PasswordVisibleBox.Text = PasswordBox.Password;
+            _syncPwd = false;
+        }
+        private void PasswordVisibleBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_syncPwd) return;
+            _syncPwd = true;
+            PasswordBox.Password = PasswordVisibleBox.Text;
+            _syncPwd = false;
+        }
+        private void Password2Box_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            if (_syncPwd) return;
+            _syncPwd = true;
+            Password2VisibleBox.Text = Password2Box.Password;
+            _syncPwd = false;
+        }
+        private void Password2VisibleBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_syncPwd) return;
+            _syncPwd = true;
+            Password2Box.Password = Password2VisibleBox.Text;
+            _syncPwd = false;
+        }
+        private void ShowPasswordCheck_Click(object sender, RoutedEventArgs e)
+        {
+            bool show = ShowPasswordCheck.IsChecked == true;
+            PasswordBox.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+            PasswordVisibleBox.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            Password2Box.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+            Password2VisibleBox.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void OkButton_Click(object sender, RoutedEventArgs e)
+        {
+            string path = ArchivePathBox.Text.Trim().Trim('"');
+            if (string.IsNullOrEmpty(path))
+            {
+                MessageBox.Show(this, "请输入压缩文件名。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                ArchivePathBox.Focus();
+                return;
+            }
+            path = Environment.ExpandEnvironmentVariables(path);
+            if (!Path.IsPathRooted(path))
+                path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), path);
+            string lower = path.ToLowerInvariant();
+            if (!KnownExts.Any(ext => lower.EndsWith(ext)))
+                path += SevenZip.FormatExt(CurrentFormat);
+            string dir = null;
+            try { dir = Path.GetDirectoryName(path); } catch { }
+            if (string.IsNullOrEmpty(dir))
+            {
+                MessageBox.Show(this, "压缩文件路径无效。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            try { Directory.CreateDirectory(dir); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "无法创建目标文件夹：\n" + ex.Message, "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string pwd = ShowPasswordCheck.IsChecked == true ? PasswordVisibleBox.Text : PasswordBox.Password;
+            string pwd2 = ShowPasswordCheck.IsChecked == true ? Password2VisibleBox.Text : Password2Box.Password;
+            if (!string.IsNullOrEmpty(pwd) && pwd != pwd2)
+            {
+                MessageBox.Show(this, "两次输入的密码不一致，请重新输入。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            string fmt = CurrentFormat;
+            if (!string.IsNullOrEmpty(pwd) && (fmt == "tar" || fmt == "tar.gz" || fmt == "xz" || fmt == "bz2"))
+            {
+                MessageBox.Show(this, "TAR / TAR.GZ / XZ / BZ2 格式不支持加密。请选择 7Z 或 ZIP 格式。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if ((fmt == "tar" || fmt == "tar.gz" || fmt == "xz" || fmt == "bz2") && UpdateCombo.SelectedIndex > 0)
+            {
+                UpdateCombo.SelectedIndex = 0;
+            }
+            if (File.Exists(path))
+            {
+                var r = MessageBox.Show(this, "文件已存在：\n" + path + "\n\n是否更新/覆盖该压缩文件？", "添加到压缩文件", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (r != MessageBoxResult.Yes) return;
+            }
+            if (_inputs.Count == 0)
+            {
+                MessageBox.Show(this, "没有可压缩的文件或文件夹。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (DeleteSourceCheck.IsChecked == true)
+            {
+                var r = MessageBox.Show(this, "压缩完成后将删除源文件/文件夹，是否继续？", "添加到压缩文件", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (r != MessageBoxResult.Yes) return;
+            }
+            int level = 5;
+            if (!int.TryParse(Tag(LevelCombo), out level)) level = 5;
+            string dict = Tag(DictionaryCombo);
+            string word = Tag(WordCombo);
+            string threads = ThreadBox.Text.Trim();
+            int th;
+            if (!int.TryParse(threads, out th) || th < 1)
+                threads = Environment.ProcessorCount.ToString();
+            ResultOptions = new CompressOptions
+            {
+                ArchivePath = path,
+                Format = fmt,
+                Level = level,
+                UpdateMode = Tag(UpdateCombo) ?? "add",
+                Password = string.IsNullOrEmpty(pwd) ? null : pwd,
+                ExcludePatterns = ExcludeBox.Text.Trim(),
+                ThreadCount = threads,
+                DictionarySize = fmt == "7z" ? dict : null,
+                WordSize = fmt == "7z" ? word : null,
+                DeleteSource = DeleteSourceCheck.IsChecked == true,
+                Inputs = _inputs,
+                WorkingDirectory = null
+            };
+            DialogResult = true;
+            Close();
+        }
+
+        private void HelpButton_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show(this,
+                "选择压缩格式、等级和更新方式后点击“确定”。\n\n" +
+                "· 7Z 支持 LZMA2 与 AES-256 加密\n" +
+                "· ZIP 支持 Deflate 与 AES-256 加密\n" +
+                "· TAR、TAR.GZ、XZ、BZ2 为归档/单流压缩格式，不支持加密\n" +
+                "· 排除通配符使用分号分隔，例如 *.tmp;*.log",
+                "添加到压缩文件 - 帮助", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void OptionsButton_Click(object sender, RoutedEventArgs e)
+        {
+            LevelCombo.SelectedIndex = 3;
+            FormatCombo.SelectedIndex = 1;
+            UpdateCombo.SelectedIndex = 0;
+            DictionaryCombo.SelectedIndex = 4;
+            WordCombo.SelectedIndex = 1;
+            ThreadBox.Text = Environment.ProcessorCount.ToString();
+            ExcludeBox.Text = "";
+            DeleteSourceCheck.IsChecked = false;
+            UpdateFormatUI();
+        }
+
+        private void CloseButton_Click(object sender, RoutedEventArgs e)
+        {
+            DialogResult = false;
+            Close();
+        }
+
+        private void TitleBar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed) DragMove();
+        }
+
+        private void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            _init = true;
+            ArchivePathBox.LostFocus += ArchivePathBox_LostFocus;
+            ArchivePathBox.Focus();
+            ArchivePathBox.SelectAll();
+        }
+    }
+}

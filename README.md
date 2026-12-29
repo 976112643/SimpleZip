@@ -1,0 +1,97 @@
+# 简单压缩（SimpleZip）
+
+面向 Windows 10/11 x64 的压缩软件，WPF（.NET Framework 4.6.2）+ WPF-UI 4.3 界面，
+内置 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展（`7-zip.dll`）。
+界面采用 Win11 Fluent 2 浅色风格与冷青强调色，默认简体中文，支持深色主题与 4 种压缩包图标样式。
+
+## 交付产物
+
+`release/` 目录：
+
+| 文件 | 说明 |
+| --- | --- |
+| `SimpleZip-Setup-26.06.exe` | 安装器（Inno Setup，安装即用） |
+| `SimpleZip-26.06-win64.zip` | 便携版压缩包（解压即用） |
+| `SimpleZip/` | 便携版展开目录（安装器暂存内容） |
+| `SHA256SUMS.txt` | 以上产物与各发布文件的 SHA-256 校验值 |
+
+安装器默认勾选“安装/修复压缩包关联与资源管理器右键菜单”，安装完成后：
+- 资源管理器文件/文件夹右键“简单压缩”菜单、多选压成一个包立即可用；
+- 24 个压缩包扩展名关联到本程序；
+- 写入默认偏好（`HKCU\Software\SimpleZip\IconStyle = 1`、`Theme = light`）；
+- 创建开始菜单快捷方式与“修复压缩包关联与右键菜单”；桌面快捷方式可选。
+- 需要管理员权限时由安装器自动请求 UAC；注册失败会给出明确中文提示。
+- 卸载时清理 24 个扩展名关联、`7-zip.dll` Shell 扩展注册与程序文件；
+  并询问是否保留用户偏好（静默卸载默认保留）。
+
+## 功能
+
+- 主窗口：自绘 Fluent 标题栏、菜单栏、大图标工具栏、前进/后退/向上导航与可编辑地址栏、
+  详细信息文件列表（名称/大小/压缩后大小/类型/修改日期，文件夹优先排序）、状态栏。
+- 普通文件夹与压缩包内部浏览：双击压缩包直接进入；压缩包内文件双击用 7z 解到临时目录打开。
+- 添加到压缩文件：7Z / ZIP / TAR / TAR.GZ / XZ / BZ2；压缩等级 0~9；更新方式（添加并替换 /
+  仅添加新文件）；排除通配符；线程数；7Z 字典与单词大小；AES-256 密码加密（7Z / ZIP）。
+- 解压到指定文件夹：压缩包摘要、目标目录、覆盖策略（询问/覆盖全部/跳过已存在/自动重命名）、
+  保留路径/无路径、密码、解压后打开目标文件夹。
+- 进度窗口：百分比、已处理/总量、速度、耗时、剩余时间、当前文件；暂停/继续与取消；
+  完成后可打开文件夹。
+- 资源管理器集成：右键 `简单压缩` 子菜单；多选（含文件与文件夹混合）压成一个包；
+  “添加到 压缩包.7z / .zip”一步生成；压缩包解压到指定文件夹/当前文件夹/打开。
+- 压缩包图标样式 1~4（工具菜单，立即刷新资源管理器）；浅色/深色主题。
+- 24 个扩展名：`7z zip rar tar gz tgz bz2 tbz tbz2 xz txz cab iso wim lzh arj cpio deb rpm vhd vhdx dmg msi 001`。
+
+## 系统要求
+
+- Windows 10 / Windows 11（x64）
+- .NET Framework 4.6.2 或更高版本（Windows 10/11 自带）
+
+## 从源码构建
+
+依赖：.NET SDK（Build 使用 `net462` 引用程序集包）、Inno Setup 6（`ISCC.exe`）。
+NuGet 全局缓存目录由 `NuGet.config` 指向 `E:\nuget-cache`。
+
+```powershell
+pwsh -File scripts\build.ps1
+```
+
+脚本执行：还原与编译 WPF 工程 → 整理 `release\SimpleZip`（程序、WPF-UI 运行库、`7z.exe`、
+`7z.dll`、`7-zip.dll`、`Lang`、`icons`、许可与 README）→ 生成便携 zip → 编译安装器 →
+生成 `release\SHA256SUMS.txt`。可选参数：`-NoInstaller`、`-SkipBuild`。
+
+便携版安装脚本（可选）：管理员 PowerShell 运行 `pwsh -File scripts\install.ps1`，
+默认复制到 `C:\Program Files\SimpleZip` 并调用 `SimpleZip.exe --register-assoc`。
+
+## 目录结构
+
+```
+src\SimpleZip\         WPF 工程（界面、对话框、服务、资源）
+  Services\            7z 引擎调用、任务进度、Shell 扩展参数解析、关联与图标、设置
+engine\                7z.exe / 7z.dll / 7-zip.dll
+install\SimpleZip.iss  Inno Setup 安装脚本
+scripts\               build.ps1 / install.ps1
+assets\                图标样式、语言文件、许可文本
+docs\Release-README.txt 随安装包发布的最终用户说明
+prototype\             已确认的界面原型（HTML/PNG）
+7zip\                  7-Zip 26.06 源码（已修改 SimpleZip 调用名并重编 Shell 扩展）
+release\               安装包、便携包、发布目录与 SHA256SUMS.txt
+```
+
+## 命令行
+
+```
+SimpleZip.exe --register-assoc        注册/修复 24 个关联与 Shell 扩展（管理员）
+SimpleZip.exe --unregister-assoc      移除关联与 Shell 扩展（管理员，仅清理指向当前目录的注册）
+SimpleZip.exe --assoc-status          查询已生效关联数量（退出码 0~24）
+SimpleZip.exe --icon-style 1|2|3|4    切换压缩包图标样式（管理员）
+SimpleZip.exe --theme light|dark      设置默认主题
+SimpleZip.exe "<压缩包或文件夹>"        启动主窗口并打开目标
+```
+
+非管理员执行需要管理员的命令会自动请求 UAC；取消或提权失败会弹出中文提示并以退出码 2 结束。
+`--self-test` 为隐藏自测（隐藏创建主窗口与对话框后退出）。
+
+## 授权
+
+- 7-Zip 26.06：GNU LGPL v2.1+（含 unRAR restriction），修改后的源码位于 `7zip/`，
+  许可全文见 `assets/License.txt` 与 `7zip/DOC/License.txt`。
+- WPF-UI 4.3：MIT，见 `assets/WPF-UI-LICENSE.txt` 与 `assets/WPF-UI-ThirdPartyNotices.txt`。

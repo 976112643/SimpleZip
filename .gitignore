@@ -5,3 +5,20 @@
 .vs/
 bin/
 obj/
+.test*/
+.testdata/
+
+# 7-Zip 源码构建中间产物（仅跟踪源码）
+7zip/**/x64/
+7zip/**/_o/
+7zip/**/build/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.res
+*.idb
+*.tlog
+*.user
+Thumbs.db

@@ -1,0 +1,168 @@
+using SimpleZip.Services;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace SimpleZip
+{
+    public partial class App : Application
+    {
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            DispatcherUnhandledException += App_DispatcherUnhandledException;
+            try { ThemeManager.Apply(Settings.Theme, false); } catch { }
+            string[] args = e.Args ?? new string[0];
+            if (args.Length == 0)
+            {
+                ShowMain(null);
+                return;
+            }
+            string first = args[0].Trim();
+            try
+            {
+                switch (first.ToLowerInvariant())
+                {
+                    case "--register-assoc":
+                        RunAdminAction(args, () =>
+                        {
+                            int n = AssocManager.RegisterAll();
+                            return n == AssocManager.Extensions.Length ? 0 : 0;
+                        });
+                        return;
+                    case "--register-shell":
+                        RunAdminAction(args, () => { AssocManager.RegisterShellExtensionOnly(); return 0; });
+                        return;
+                    case "--unregister-assoc":
+                        RunAdminAction(args, () => { AssocManager.UnregisterAll(); return 0; });
+                        return;
+                    case "--icon-style":
+                        RunAdminAction(args, () =>
+                        {
+                            int style = 1;
+                            if (args.Length > 1) int.TryParse(args[1], out style);
+                            AssocManager.ApplyIconStyle(Math.Max(1, Math.Min(4, style)));
+                            return 0;
+                        });
+                        return;
+                    case "--assoc-status":
+                        Shutdown(AssocManager.CountAssociations());
+                        return;
+                    case "--theme":
+                        if (args.Length > 1) Settings.Theme = args[1];
+                        Shutdown(0);
+                        return;
+                    case "--self-test":
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            try
+                            {
+                                var win = new MainWindow(null) { Opacity = 0, ShowInTaskbar = false };
+                                win.Show();
+                                new CompressDialog(new List<string>(), null, "zip");
+                                new ExtractDialog(new List<string>());
+                                new ProgressWindow("测试", "测试", new List<string>(), 0, null, null);
+                                win.Close();
+                                Shutdown(0);
+                            }
+                            catch (Exception ex)
+                            {
+                                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-selftest.log"), ex.ToString()); } catch { }
+                                Shutdown(1);
+                            }
+                        }));
+                        return;
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowFatal("初始化失败：" + ex.Message);
+                Shutdown(1);
+                return;
+            }
+
+            if (ShellCli.LooksLikeShellCommand(args))
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    int code = 0;
+                    try { code = ShellCli.Run(args); }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("操作失败：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+                        code = 1;
+                    }
+                    Shutdown(code);
+                }));
+                return;
+            }
+
+            // 正常启动：可传入压缩包或文件夹路径
+            ShowMain(first.StartsWith("-") ? null : first);
+        }
+
+        private void RunAdminAction(string[] args, Func<int> action)
+        {
+            if (!AssocManager.IsAdministrator)
+            {
+                string argLine = string.Join(" ", args.Select(SevenZip.QuoteArg));
+                try
+                {
+                    var psi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, argLine)
+                    {
+                        UseShellExecute = true,
+                        Verb = "runas",
+                        WindowStyle = ProcessWindowStyle.Hidden
+                    };
+                    using (var p = Process.Start(psi))
+                    {
+                        p.WaitForExit();
+                        Shutdown(p.ExitCode);
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        "此操作需要管理员权限。\n\n未能获得提升权限：" + ex.Message +
+                        "\n\n请右键单击 SimpleZip.exe 选择“以管理员身份运行”，或重新运行安装程序并在安装器中勾选“修复关联与右键菜单”。\n\n" +
+                        "如果问题持续，请确认当前账户具有管理员权限并允许 UAC 提示。",
+                        "简单压缩 - 需要管理员权限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Shutdown(2);
+                    return;
+                }
+            }
+            int code = action();
+            Shutdown(code);
+        }
+
+        private void ShowMain(string initialTarget)
+        {
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+            var win = new MainWindow(initialTarget);
+            MainWindow = win;
+            win.Show();
+        }
+
+        private void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+        {
+            e.Handled = true;
+            try
+            {
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-error.log"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + e.Exception + "\r\n");
+            }
+            catch { }
+            MessageBox.Show("程序遇到错误：\n" + e.Exception.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        private static void ShowFatal(string msg)
+        {
+            MessageBox.Show(msg, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+}
