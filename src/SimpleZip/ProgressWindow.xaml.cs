@@ -26,6 +26,7 @@ namespace SimpleZip
         private double _speed;
         private int _percent;
         private bool _finished;
+        private bool _closed;
         private bool _closingByUser;
         private bool _paused;
         private readonly bool _autoStart;
@@ -57,6 +58,7 @@ namespace SimpleZip
             _timer.Tick += Timer_Tick;
             Loaded += ProgressWindow_Loaded;
             Closing += ProgressWindow_Closing;
+            Closed += (s, e) => _closed = true;
         }
 
         private void ProgressWindow_Loaded(object sender, RoutedEventArgs e)
@@ -144,6 +146,7 @@ namespace SimpleZip
             _finished = true;
             _timer.Stop();
             _clock.Stop();
+            if (_closed) return;
             ElapsedText.Text = FormatTime(ActiveElapsed);
             PauseButton.Visibility = Visibility.Collapsed;
             if (res.Success)
@@ -158,9 +161,9 @@ namespace SimpleZip
                 SpeedText.Text = "—";
                 RemainText.Text = "0 秒";
                 WindowTitleText.Text = "已完成 - 简单压缩";
-                CancelButton.Content = "关闭";
-                OpenFolderButton.Visibility = Visibility.Visible;
-                OpenFolderButton.IsEnabled = !string.IsNullOrEmpty(_openFolder);
+                // 任务成功后自动关闭进度窗口，主窗口继续刷新，不再停留在模态窗口
+                CloseSafely();
+                return;
             }
             else if (res.Cancelled)
             {
@@ -178,7 +181,13 @@ namespace SimpleZip
                 CancelButton.Content = "关闭";
                 OpenFolderButton.Visibility = Visibility.Collapsed;
             }
-            if (_closingByUser) Close();
+            if (_closingByUser) CloseSafely();
+        }
+
+        private void CloseSafely()
+        {
+            if (_closed) return;
+            try { Close(); } catch { }
         }
 
         private void PauseButton_Click(object sender, RoutedEventArgs e)
@@ -198,7 +207,7 @@ namespace SimpleZip
         {
             if (_finished)
             {
-                Close();
+                CloseSafely();
                 return;
             }
             if (_job != null)
@@ -212,7 +221,7 @@ namespace SimpleZip
 
         private async void CloseButton_Click(object sender, RoutedEventArgs e)
         {
-            if (_finished) { Close(); return; }
+            if (_finished) { CloseSafely(); return; }
             if (_job != null) _job.Cancel();
             _closingByUser = true;
             CancelButton.IsEnabled = false;
@@ -223,7 +232,7 @@ namespace SimpleZip
             {
                 await System.Threading.Tasks.Task.Run(() => localJob.Wait());
             }
-            Close();
+            CloseSafely();
         }
 
         private void OpenFolderButton_Click(object sender, RoutedEventArgs e)

@@ -51,8 +51,34 @@ UString GetQuotedString(const UString &s)
 {
   UString s2 ('\"');
   s2 += s;
+  // Windows 命令行规则：引号前连续的反斜杠需要成对转义，
+  // 否则末尾反斜杠会把闭合引号转义掉（例如 -o"D:\dir\" 导致后续参数被并入）。
+  unsigned numTrailingBackslashes = 0;
+  for (unsigned i = s.Len(); i > 0 && s.Ptr()[i - 1] == L'\\'; i--)
+    numTrailingBackslashes++;
+  for (unsigned i = 0; i < numTrailingBackslashes; i++)
+    s2.Add_Char('\\');
   s2.Add_Char('\"');
   return s2;
+}
+
+static UString RemoveTrailingPathSeparators(const UString &path)
+{
+  UString s = path;
+  for (;;)
+  {
+    const unsigned len = s.Len();
+    if (len <= 1)
+      break;
+    const wchar_t c = s.Ptr()[len - 1];
+    if (c != L'\\' && c != L'/')
+      break;
+    // 保留盘符根目录（C:\）与根路径（\）
+    if ((len == 3 && s.Ptr()[1] == L':') || (len == 2 && s.Ptr()[0] == L'\\'))
+      break;
+    s.DeleteBack();
+  }
+  return s;
 }
 
 static void ErrorMessage(LPCWSTR message)
@@ -259,7 +285,7 @@ void ExtractArchives(const UStringVector &arcPaths, const UString &outFolder, bo
   if (!outFolder.IsEmpty())
   {
     params += " -o";
-    params += GetQuotedString(outFolder);
+    params += GetQuotedString(RemoveTrailingPathSeparators(outFolder));
   }
   if (elimDup)
     params += " -spe";

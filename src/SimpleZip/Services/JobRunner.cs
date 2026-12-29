@@ -16,12 +16,10 @@ namespace SimpleZip.Services
 
         private static JobResult RunHeadless(List<string> steps, long totalBytes, string cleanupTemp, string workDir)
         {
-            JobResult result = null;
             var job = new SevenZipJob(steps, totalBytes, cleanupTemp, null, workDir);
-            job.Completed += r => result = r;
             job.Start();
             job.Wait();
-            return result ?? new JobResult { Success = false, Error = "任务未返回结果" };
+            return job.Result ?? new JobResult { Success = false, Error = "任务未返回结果" };
         }
 
         public static JobResult RunCompress(Window owner, CompressOptions options)
@@ -48,22 +46,30 @@ namespace SimpleZip.Services
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, "无法创建目标文件夹：\n" + ex.Message, "解压", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (!Headless)
+                    MessageBox.Show(owner, "无法创建目标文件夹：\n" + ex.Message, "解压", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return new JobResult { Success = false, Error = ex.Message };
             }
             OverwritePolicy effective = options.Overwrite;
             if (effective == OverwritePolicy.Ask)
             {
-                int conflicts = CountConflicts(options);
-                if (conflicts > 0)
+                if (Headless)
                 {
-                    var r = MessageBox.Show(owner ?? Application.Current.MainWindow,
-                        string.Format("目标文件夹中已存在 {0} 个同名文件或文件夹。\n\n选择“是”覆盖全部，选择“否”跳过已存在的文件，选择“取消”停止解压。", conflicts),
-                        "解压 - 文件已存在", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                    if (r == MessageBoxResult.Cancel) return new JobResult { Success = false, Cancelled = true };
-                    effective = r == MessageBoxResult.Yes ? OverwritePolicy.OverwriteAll : OverwritePolicy.SkipExisting;
+                    effective = OverwritePolicy.OverwriteAll;
                 }
-                else effective = OverwritePolicy.OverwriteAll;
+                else
+                {
+                    int conflicts = CountConflicts(options);
+                    if (conflicts > 0)
+                    {
+                        var r = MessageBox.Show(owner ?? Application.Current.MainWindow,
+                            string.Format("目标文件夹中已存在 {0} 个同名文件或文件夹。\n\n选择“是”覆盖全部，选择“否”跳过已存在的文件，选择“取消”停止解压。", conflicts),
+                            "解压 - 文件已存在", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                        if (r == MessageBoxResult.Cancel) return new JobResult { Success = false, Cancelled = true };
+                        effective = r == MessageBoxResult.Yes ? OverwritePolicy.OverwriteAll : OverwritePolicy.SkipExisting;
+                    }
+                    else effective = OverwritePolicy.OverwriteAll;
+                }
             }
             var steps = SevenZip.BuildExtractSteps(options, effective);
             long total = 0;

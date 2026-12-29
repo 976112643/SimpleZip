@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -77,6 +78,95 @@ namespace SimpleZip.Services
             return false;
         }
 
+        /// <summary>
+        /// 标准 e.Args 在 -o"D:\dir\" 这类尾反斜杠引号下会被 Windows 解析规则并成一个参数；
+        /// Shell 命令改用原始命令行重新拆分，引号只作为分隔符、反斜杠保持字面值。
+        /// </summary>
+        public static string[] NormalizeShellArgs(string[] args)
+        {
+            if (args == null) return new string[0];
+            if (!LooksLikeShellCommand(args)) return args;
+            try
+            {
+                string raw = StripExecutablePart(Environment.CommandLine ?? "");
+                var parsed = SplitRawArgs(raw);
+                if (parsed.Length > 0 && LooksLikeShellCommand(parsed)) return parsed;
+            }
+            catch { }
+            return args;
+        }
+
+        private static string StripExecutablePart(string raw)
+        {
+            raw = (raw ?? "").TrimStart();
+            if (raw.Length == 0) return raw;
+            if (raw[0] == '"')
+            {
+                int end = raw.IndexOf('"', 1);
+                return end > 0 ? raw.Substring(end + 1).TrimStart() : raw;
+            }
+            try
+            {
+                string exe = Process.GetCurrentProcess().MainModule.FileName;
+                if (!string.IsNullOrEmpty(exe) && raw.StartsWith(exe, StringComparison.OrdinalIgnoreCase))
+                    return raw.Substring(exe.Length).TrimStart();
+            }
+            catch { }
+            int sp = raw.IndexOfAny(new[] { ' ', '\t' });
+            return sp >= 0 ? raw.Substring(sp + 1).TrimStart() : "";
+        }
+
+        /// <summary>拆分 Shell 扩展构造的命令行：引号内可含空格，反斜杠一律按普通字符处理。</summary>
+        public static string[] SplitRawArgs(string commandLine)
+        {
+            var list = new List<string>();
+            var sb = new StringBuilder();
+            bool inQuotes = false, hasToken = false;
+            foreach (char c in commandLine ?? "")
+            {
+                if (c == '"')
+                {
+                    inQuotes = !inQuotes;
+                    hasToken = true;
+                    continue;
+                }
+                if (!inQuotes && char.IsWhiteSpace(c))
+                {
+                    if (hasToken) { list.Add(sb.ToString()); sb.Clear(); hasToken = false; }
+                    continue;
+                }
+                sb.Append(c);
+                hasToken = true;
+            }
+            if (hasToken) list.Add(sb.ToString());
+            return list.ToArray();
+        }
+
+        /// <summary>规范化 -o 目标目录：去掉引号与末尾多余反斜杠，保留盘符根目录（如 C:\）。</summary>
+        public static string NormalizeOutFolder(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return path;
+            string p = path.Trim();
+            if (p.Length >= 2 && p[0] == '"' && p[p.Length - 1] == '"')
+                p = p.Substring(1, p.Length - 2).Trim();
+            if (p.Length == 0) return p;
+            try
+            {
+                string root = Path.GetPathRoot(p);
+                if (!string.IsNullOrEmpty(root))
+                {
+                    string trimmed = p.TrimEnd('\\', '/');
+                    string rootTrim = root.TrimEnd('\\', '/');
+                    if (trimmed.Length == rootTrim.Length && string.Equals(trimmed, rootTrim, StringComparison.OrdinalIgnoreCase))
+                        return root.EndsWith("\\", StringComparison.Ordinal) || root.EndsWith("/", StringComparison.Ordinal)
+                            ? root
+                            : p;
+                }
+            }
+            catch { }
+            return p.TrimEnd('\\', '/');
+        }
+
         private static string StripExt(string name)
         {
             string l = name.ToLowerInvariant();
@@ -115,7 +205,7 @@ namespace SimpleZip.Services
                     if (tok.StartsWith("-t") && tok.Length > 2) { type = tok.Substring(2); if (type == "hash") hashMode = true; continue; }
                     if (tok == "-t" && i + 1 < args.Length) { type = args[++i]; if (type == "hash") hashMode = true; continue; }
                     if (tok == "-o" && i + 1 < args.Length) { outFolder = args[++i]; continue; }
-                    if (tok.StartsWith("-o") && tok.Length > 2) { outFolder = tok.Substring(2).Trim('"'); continue; }
+                    if (tok.StartsWith("-o") && tok.Length > 2) { outFolder = tok.Substring(2); continue; }
                     if (tok.StartsWith("-p") && tok.Length > 2) { password = tok.Substring(2); continue; }
                     if (tok.StartsWith("-scrc") && tok.Length > 5) { scrc = tok.Substring(5); continue; }
                     if (tok.StartsWith("-mx")) { levelStr = tok.Substring(3).TrimStart('='); continue; }
@@ -126,6 +216,7 @@ namespace SimpleZip.Services
                 positional.Add(tok);
             }
 
+            if (!string.IsNullOrEmpty(outFolder)) outFolder = NormalizeOutFolder(outFolder);
             var inputs = fromMap.Count > 0 ? fromMap : new List<string>();
             string archiveArg = positional.Count > 0 ? positional[0] : null;
             if (fromMap.Count == 0 && positional.Count > 1) inputs.AddRange(positional.Skip(1));
@@ -165,13 +256,19 @@ namespace SimpleZip.Services
                 string outFile = archiveArg ?? Path.Combine(inputs.Count > 0 ? Path.GetDirectoryName(inputs[0]) ?? "." : ".", "checksums.sha256");
                 var args = new List<string> { "-sccUTF-8", "a", "-thash", "-bsp1" };
                 args.Add("--"); args.Add(outFile); args.AddRange(inputs);
+                if (JobRunner.Headless)
+                {
+                    try { SevenZip.RunCapture(args, 300000); return 0; }
+                    catch { return 1; }
+                }
                 var win0 = new ProgressWindow("正在计算校验值 " + Path.GetFileName(outFile), "正在生成校验文件...", new List<string> { string.Join(" ", args.Select(SevenZip.QuoteArg)) }, SevenZip.EstimateInputSize(inputs), null, Path.GetDirectoryName(outFile), true, null);
                 win0.ShowDialog();
                 return win0.Result != null && win0.Result.Success ? 0 : 1;
             }
             if (inputs.Count == 0)
             {
-                MessageBox.Show("没有可压缩的文件或文件夹。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (!JobRunner.Headless)
+                    MessageBox.Show("没有可压缩的文件或文件夹。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return 2;
             }
             string fmt = (type ?? "").ToLowerInvariant();
@@ -197,7 +294,7 @@ namespace SimpleZip.Services
                 archivePath = Path.Combine(dir, (string.IsNullOrEmpty(baseName) ? "压缩包" : baseName) + SevenZip.FormatExt(fmt));
             }
 
-            if (showDialog)
+            if (showDialog && !JobRunner.Headless)
             {
                 var dlg = new CompressDialog(inputs, archivePath, fmt);
                 if (dlg.ShowDialog() == true && dlg.ResultOptions != null)
@@ -230,14 +327,21 @@ namespace SimpleZip.Services
             archives = archives.Where(a => !string.IsNullOrEmpty(a)).ToList();
             if (archives.Count == 0)
             {
-                MessageBox.Show("没有可解压的压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (JobRunner.Headless)
+                {
+                    try { Console.Error.WriteLine("没有可解压的压缩包。"); } catch { }
+                }
+                else
+                {
+                    MessageBox.Show("没有可解压的压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
                 return 2;
             }
             string target = !string.IsNullOrWhiteSpace(outFolder)
                 ? outFolder
                 : Path.Combine(Path.GetDirectoryName(archives[0]) ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), StripExt(Path.GetFileName(archives[0])));
 
-            if (showDialog)
+            if (showDialog && !JobRunner.Headless)
             {
                 var dlg = new ExtractDialog(archives, outFolder);
                 if (dlg.ShowDialog() == true && dlg.ResultOptions != null)
@@ -304,6 +408,7 @@ namespace SimpleZip.Services
             bool bomb = highRatio || huge;
             bool tooMany = totalFiles > countThreshold;
             if (!tooMany && !bomb) return true;
+            if (JobRunner.Headless) return true;
 
             string dest;
             try
@@ -348,7 +453,8 @@ namespace SimpleZip.Services
             archives = archives.Where(File.Exists).ToList();
             if (archives.Count == 0)
             {
-                MessageBox.Show("没有可测试的压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (!JobRunner.Headless)
+                    MessageBox.Show("没有可测试的压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return 2;
             }
             var res = JobRunner.RunTest(null, archives);
@@ -364,8 +470,14 @@ namespace SimpleZip.Services
             args.Add("--");
             args.AddRange(inputs);
             string output;
+            bool okHash = true;
             try { output = SevenZip.RunCapture(args, 300000); }
-            catch (Exception ex) { output = ex.Message; }
+            catch (Exception ex) { okHash = false; output = ex.Message; }
+            if (JobRunner.Headless)
+            {
+                try { Console.WriteLine(output ?? ""); } catch { }
+                return okHash ? 0 : 1;
+            }
             MessageBox.Show(output.Trim(), "校验值", MessageBoxButton.OK, MessageBoxImage.Information);
             return 0;
         }

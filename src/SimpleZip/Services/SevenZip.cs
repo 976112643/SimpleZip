@@ -171,7 +171,10 @@ namespace SimpleZip.Services
 
         public static string RunCapture(IEnumerable<string> args, int timeoutMs = 60000)
         {
-            string argLine = "-sccUTF-8 " + string.Join(" ", args.Select(QuoteArg));
+            var argList = args.ToList();
+            string argLine = string.Join(" ", argList.Select(QuoteArg));
+            if (!argList.Any(a => a == "-sccUTF-8" || a.StartsWith("-scc", StringComparison.OrdinalIgnoreCase)))
+                argLine = "-sccUTF-8 " + argLine;
             var psi = MakePsi(argLine);
             using (var p = Process.Start(psi))
             {
@@ -183,6 +186,8 @@ namespace SimpleZip.Services
                     throw new TimeoutException("7z 命令执行超时");
                 }
                 string output = so.Result + "\n" + se.Result;
+                if (p.ExitCode >= 2)
+                    throw new InvalidOperationException("7z 退出码 " + p.ExitCode + "：" + output.Trim());
                 return output;
             }
         }
@@ -530,6 +535,8 @@ namespace SimpleZip.Services
 
         public event Action<int, string> ProgressChanged;
         public event Action<JobResult> Completed;
+        public JobResult Result { get; private set; }
+        private int _started;
 
         [DllImport("ntdll.dll")]
         private static extern int NtSuspendProcess(IntPtr processHandle);
@@ -560,7 +567,10 @@ namespace SimpleZip.Services
 
         public void Start()
         {
-            Task.Run(() => Run());
+            if (Interlocked.Exchange(ref _started, 1) != 0) return;
+            // 使用独立后台线程执行任务，避免线程池饥饿导致完成回调延迟或卡住
+            var thread = new Thread(Run) { IsBackground = true, Name = "SimpleZipJob" };
+            thread.Start();
         }
 
         public void TogglePause()
@@ -650,9 +660,11 @@ namespace SimpleZip.Services
             result.Error = error;
             result.Output = _output.ToString();
             if (_cancel) result.Success = false;
+            Result = result;
             try { ProgressChanged?.Invoke(100, ""); } catch { }
-            Completed?.Invoke(result);
+            // 先释放等待方，再通知订阅方：订阅方即使阻塞也不会卡住任务收尾/关闭窗口
             _done.Set();
+            try { Completed?.Invoke(result); } catch { }
         }
 
         private bool RunStep(string args, int stepIndex, out int exitCode, out string error)
@@ -669,24 +681,35 @@ namespace SimpleZip.Services
                 StandardErrorEncoding = Encoding.UTF8,
                 WorkingDirectory = !string.IsNullOrEmpty(_workingDirectory) && Directory.Exists(_workingDirectory) ? _workingDirectory : Settings.EngineDir
             };
-            var proc = new Process { StartInfo = psi };
-            proc.OutputDataReceived += (s, e) => { if (e.Data != null) HandleLine(e.Data, stepIndex, false); };
-            proc.ErrorDataReceived += (s, e) =>
+            using (var proc = new Process { StartInfo = psi })
             {
-                if (e.Data != null)
+                proc.OutputDataReceived += (s, e) =>
                 {
-                    lock (_errorOut) { if (_errorOut.Length < 4000) _errorOut.AppendLine(e.Data); }
-                    HandleLine(e.Data, stepIndex, true);
+                    if (e.Data == null) return;
+                    try { HandleLine(e.Data, stepIndex, false); } catch { }
+                };
+                proc.ErrorDataReceived += (s, e) =>
+                {
+                    if (e.Data == null) return;
+                    try { lock (_errorOut) { if (_errorOut.Length < 4000) _errorOut.AppendLine(e.Data); } } catch { }
+                    try { HandleLine(e.Data, stepIndex, true); } catch { }
+                };
+                try
+                {
+                    proc.Start();
+                    _proc = proc;
+                    if (_paused) { try { NtSuspendProcess(proc.Handle); } catch { } }
+                    proc.BeginOutputReadLine();
+                    proc.BeginErrorReadLine();
+                    // 无参 WaitForExit 会等待 stdout/stderr 异步读取全部排空，避免残留读取线程与文件锁
+                    proc.WaitForExit();
+                    exitCode = proc.ExitCode;
                 }
-            };
-            proc.Start();
-            _proc = proc;
-            if (_paused) { try { NtSuspendProcess(proc.Handle); } catch { } }
-            proc.BeginOutputReadLine();
-            proc.BeginErrorReadLine();
-            proc.WaitForExit();
-            _proc = null;
-            exitCode = proc.ExitCode;
+                finally
+                {
+                    _proc = null;
+                }
+            }
             if (_cancel) { error = "已取消"; return false; }
             if (exitCode != 0)
             {

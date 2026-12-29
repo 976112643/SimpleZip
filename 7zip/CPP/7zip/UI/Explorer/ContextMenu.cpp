@@ -606,6 +606,10 @@ Z7_COMWF_B CZipContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu,
     // return E_INVALIDARG;
   }
 
+  // 驱动器根目录不提供压缩/哈希菜单，避免误操作整盘
+  if (_fileNames.Size() == 1 && NName::IsDriveRootPath_SuperAllowed(us2fs(_fileNames[0])))
+    return MAKE_HRESULT_SUCCESS_FAC0(0);
+
   if (commandIDFirst > commandIDLast)
     return E_INVALIDARG;
 
@@ -759,33 +763,10 @@ Z7_COMWF_B CZipContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu,
   {
     ODS("### needExtract list START")
     const bool needExtendedVerbs = ((flags & Z7_WIN_CMF_EXTENDEDVERBS) != 0);
-        // || _isMenuForFM;
-    bool needExtract = true;
-    bool areDirs = fi0.IsDir() || (unsigned)_attribs.FirstDirIndex < k_Explorer_NumReducedItems;
-    if (!needReduce)
-      areDirs = areDirs || (_attribs.FirstDirIndex != -1);
-    if (areDirs)
-      needExtract = false;
-
-    if (!needExtendedVerbs)
-    if (needExtract)
-    {
-      UString name;
-      const unsigned numItemsCheck = fileNames->Size();
-      for (unsigned i = 0; i < numItemsCheck; i++)
-      {
-        const UString &a = (*fileNames)[i];
-        const int slash = a.ReverseFind_PathSepar();
-        name = a.Ptr(slash + 1);
-        // for (int y = 0; y < 600; y++) // for debug
-        const bool needExtr2 = DoNeedExtract(name, finder);
-        if (!needExtr2)
-        {
-          needExtract = needExtr2;
-          break;
-        }
-      }
-    }
+    // 解压/测试项只适用于单个压缩包文件：目录、多选（含文件与文件夹混选）一律不显示
+    bool needExtract = false;
+    if (_fileNames.Size() == 1 && !needExtendedVerbs && !fi0.IsDir() && _attribs.FirstDirIndex == -1)
+      needExtract = DoNeedExtract(fs2us(fi0.Name), finder);
     ODS("### needExtract list END")
     
     if (needExtract)
