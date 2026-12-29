@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Threading;
 
 namespace SimpleZip.Services
 {
@@ -87,8 +88,176 @@ namespace SimpleZip.Services
             try { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero); } catch { }
         }
 
+        /// <summary>
+        /// 清除 HKCU\Software\Classes 下同 ProgID/CLSID 的用户级旧注册。
+        /// Windows 合并 HKCR 时用户级键优先于 HKLM，旧版非管理员注册会遮蔽本次 HKLM 写入，
+        /// 导致资源管理器加载旧目录的 7-zip.dll 甚至加载失败。
+        /// </summary>
+        private static void ClearUserScopedOverrides()
+        {
+            try
+            {
+                using (var cu = Registry.CurrentUser.OpenSubKey(ClassesPath, true))
+                {
+                    if (cu == null) return;
+                    try { cu.DeleteSubKeyTree(@"CLSID\" + ShellExtClsid, false); } catch { }
+                    foreach (string verb in new[] { "*", "Directory", "Folder", "Drive" })
+                    {
+                        try { cu.DeleteSubKeyTree(verb + @"\shellex\ContextMenuHandlers\7-Zip", false); } catch { }
+                    }
+                    foreach (string ext in Extensions)
+                    {
+                        string pid = ProgId(ext);
+                        try
+                        {
+                            using (var ek = cu.OpenSubKey("." + ext, true))
+                            {
+                                if (ek != null)
+                                {
+                                    if (string.Equals(ek.GetValue("") as string, pid, StringComparison.OrdinalIgnoreCase))
+                                        ek.DeleteValue("", false);
+                                    using (var ow = ek.OpenSubKey("OpenWithProgids", true))
+                                        ow?.DeleteValue(pid, false);
+                                }
+                            }
+                        }
+                        catch { }
+                        try { cu.DeleteSubKeyTree(pid, false); } catch { }
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                using (var ap = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved", true))
+                    ap?.DeleteValue(ShellExtClsid, false);
+            }
+            catch { }
+        }
+
+        /// <summary>校验 HKLM(64 位) 与合并 HKCR 下的 Shell 扩展及 24 个关联是否真正生效。</summary>
+        public static bool VerifyRegistration(out string error)
+        {
+            error = null;
+            foreach (string ext in Extensions)
+            {
+                try
+                {
+                    using (var ek = Registry.ClassesRoot.OpenSubKey("." + ext))
+                    {
+                        string v = ek?.GetValue("") as string;
+                        if (!string.Equals(v, ProgId(ext), StringComparison.OrdinalIgnoreCase))
+                        {
+                            error = "." + ext + " 的默认 ProgID 不是 " + ProgId(ext) + "（实际：" + (v ?? "空") + "）";
+                            return false;
+                        }
+                    }
+                }
+                catch (Exception ex) { error = "读取 ." + ext + " 失败：" + ex.Message; return false; }
+            }
+            string expectedDll = Path.Combine(Settings.AppDir, "7-zip.dll");
+            if (!File.Exists(expectedDll)) { error = "未找到 " + expectedDll; return false; }
+            try
+            {
+                using (var k = Registry.ClassesRoot.OpenSubKey(@"CLSID\" + ShellExtClsid + @"\InprocServer32"))
+                {
+                    string dll = (k?.GetValue("") as string ?? "").Trim().Trim('"');
+                    if (!string.Equals(dll, expectedDll, StringComparison.OrdinalIgnoreCase))
+                    {
+                        error = "Shell 扩展 InprocServer32 指向 " + (string.IsNullOrEmpty(dll) ? "空" : dll) + "，期望 " + expectedDll;
+                        return false;
+                    }
+                    string tm = k?.GetValue("ThreadingModel") as string ?? "";
+                    if (!string.Equals(tm, "Apartment", StringComparison.OrdinalIgnoreCase))
+                    {
+                        error = "Shell 扩展 ThreadingModel 不是 Apartment";
+                        return false;
+                    }
+                }
+            }
+            catch (Exception ex) { error = "读取 Shell 扩展 CLSID 失败：" + ex.Message; return false; }
+            foreach (string verb in new[] { "*", "Directory", "Folder", "Drive" })
+            {
+                try
+                {
+                    using (var h = Registry.ClassesRoot.OpenSubKey(verb + @"\shellex\ContextMenuHandlers\7-Zip"))
+                    {
+                        string v = (h?.GetValue("") as string ?? "").Trim();
+                        if (!string.Equals(v, ShellExtClsid, StringComparison.OrdinalIgnoreCase))
+                        {
+                            error = verb + @"\shellex\ContextMenuHandlers\7-Zip 未指向 Shell 扩展 CLSID";
+                            return false;
+                        }
+                    }
+                }
+                catch (Exception ex) { error = "读取 " + verb + " 右键处理器失败：" + ex.Message; return false; }
+            }
+            // 最终以合并 HKCR 再确认没有 HKCU 残留遮蔽 HKLM
+            try
+            {
+                using (var ck = Registry.ClassesRoot.OpenSubKey(@"CLSID\" + ShellExtClsid + @"\InprocServer32"))
+                {
+                    string v = (ck?.GetValue("") as string ?? "").Trim().Trim('"');
+                    if (!string.Equals(v, expectedDll, StringComparison.OrdinalIgnoreCase))
+                    {
+                        error = "HKCU 存在旧的 Shell 扩展覆盖注册，仍指向 " + (string.IsNullOrEmpty(v) ? "空" : v);
+                        return false;
+                    }
+                }
+            }
+            catch (Exception ex) { error = "最终校验失败：" + ex.Message; return false; }
+            return true;
+        }
+
+        /// <summary>关闭并让系统重启资源管理器，使旧的 Shell 扩展缓存失效并重新读取注册表。</summary>
+        public static void RestartExplorer()
+        {
+            try
+            {
+                string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                var psi = new ProcessStartInfo(Path.Combine(win, "System32", "taskkill.exe"), "/F /IM explorer.exe")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                };
+                using (var p = Process.Start(psi))
+                {
+                    if (p != null) p.WaitForExit(5000);
+                }
+                for (int i = 0; i < 30; i++)
+                {
+                    Thread.Sleep(150);
+                    if (Process.GetProcessesByName("explorer").Length > 0) return;
+                }
+                // 部分环境结束 explorer 后不会自动重启；直接创建进程（UseShellExecute=false，避免隐藏启动参数影响）
+                string explorer = Path.Combine(win, "explorer.exe");
+                for (int attempt = 0; attempt < 3; attempt++)
+                {
+                    try
+                    {
+                        var startInfo = new ProcessStartInfo(explorer)
+                        {
+                            UseShellExecute = false,
+                            WorkingDirectory = win,
+                            WindowStyle = ProcessWindowStyle.Normal
+                        };
+                        Process.Start(startInfo);
+                    }
+                    catch { }
+                    for (int i = 0; i < 20; i++)
+                    {
+                        Thread.Sleep(150);
+                        if (Process.GetProcessesByName("explorer").Length > 0) return;
+                    }
+                }
+            }
+            catch { }
+        }
+
         public static int RegisterAll()
         {
+            ClearUserScopedOverrides();
             string exe = Path.Combine(Settings.AppDir, "SimpleZip.exe");
             string dll = Path.Combine(Settings.AppDir, "7-zip.dll");
             string icon = IconPath(Settings.IconStyle) + ",0";
@@ -150,6 +319,7 @@ namespace SimpleZip.Services
         /// <summary>仅重写 Shell 扩展注册（安装器“修复关联与右键菜单”使用）。</summary>
         public static int RegisterShellExtensionOnly()
         {
+            ClearUserScopedOverrides();
             string dll = Path.Combine(Settings.AppDir, "7-zip.dll");
             using (var classes = OpenBase(true))
             {
@@ -245,28 +415,8 @@ namespace SimpleZip.Services
                 }
             }
             catch { }
-            // 清理 HKCU 回退注册（若此前非管理员安装过）
-            try
-            {
-                using (var classes = Registry.CurrentUser.OpenSubKey(ClassesPath, true))
-                {
-                    if (classes != null)
-                    {
-                        foreach (string ext in Extensions)
-                        {
-                            string pid = ProgId(ext);
-                            try { if (OwnsProgId(classes, pid)) classes.DeleteSubKeyTree(pid, false); } catch { }
-                        }
-                        if (OwnsShellClsid(classes))
-                        {
-                            try { classes.DeleteSubKeyTree(@"CLSID\" + ShellExtClsid, false); } catch { }
-                            foreach (string verb in new[] { "*", "Directory", "Folder", "Drive" })
-                                try { classes.DeleteSubKeyTree(verb + @"\shellex\ContextMenuHandlers\7-Zip", false); } catch { }
-                        }
-                    }
-                }
-            }
-            catch { }
+            // 清理 HKCU 用户级旧注册/回退注册（会遮蔽 HKLM）
+            ClearUserScopedOverrides();
             NotifyShell();
         }
 

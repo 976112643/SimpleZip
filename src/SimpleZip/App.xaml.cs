@@ -30,8 +30,18 @@ namespace SimpleZip
                     case "--register-assoc":
                         RunAdminAction(args, () =>
                         {
-                            int n = AssocManager.RegisterAll();
-                            return n == AssocManager.Extensions.Length ? 0 : 0;
+                            AssocManager.RegisterAll();
+                            string verifyError;
+                            if (!AssocManager.VerifyRegistration(out verifyError))
+                            {
+                                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-register-error.txt"), verifyError ?? "校验失败"); } catch { }
+                                return 3;
+                            }
+                            // 清理旧 HKCU 覆盖并写入 HKLM 后，重启资源管理器让右键扩展重新加载
+                            // 安装器传 --no-restart 时由安装器以原用户身份重启，避免以管理员身份启动 Explorer
+                            bool noRestart = args.Any(a => string.Equals(a, "--no-restart", StringComparison.OrdinalIgnoreCase));
+                            if (!noRestart) AssocManager.RestartExplorer();
+                            return 0;
                         });
                         return;
                     case "--register-shell":

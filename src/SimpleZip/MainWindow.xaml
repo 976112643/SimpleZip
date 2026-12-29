@@ -102,8 +102,8 @@
             </Grid>
 
             <!-- 菜单栏 -->
-            <Border Grid.Row="1" Background="{DynamicResource PanelBrush}">
-                <Menu Style="{StaticResource MainMenuStyle}" VerticalAlignment="Center">
+            <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrushLight}" BorderThickness="0,0,0,1">
+                <Menu Style="{StaticResource MainMenuStyle}" VerticalAlignment="Center" HorizontalAlignment="Left">
                     <MenuItem Header="文件(_F)" Style="{StaticResource MainMenuItemStyle}">
                         <MenuItem Header="打开压缩包..." Click="MenuOpenArchive_Click" />
                         <MenuItem Header="打开文件夹..." Click="MenuOpenFolder_Click" />
