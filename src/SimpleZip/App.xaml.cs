@@ -15,9 +15,12 @@ namespace SimpleZip
         {
             base.OnStartup(e);
             DispatcherUnhandledException += App_DispatcherUnhandledException;
+            string[] args = ShellCli.NormalizeShellArgs(e.Args ?? new string[0]);
+            // Shell 扩展在 InvokeCommand 中等待命名事件；shell 命令必须在任何界面/主题/探测之前
+            // 读取 -i# / -ai# 共享内存并 SetEvent，否则 Explorer 调用线程会被阻塞。
+            if (ShellCli.LooksLikeShellCommand(args)) ShellCli.PreReadSharedMaps(args);
             WindowActivation.PrepareProcess();
             ThemeManager.Apply(Settings.Theme);
-            string[] args = ShellCli.NormalizeShellArgs(e.Args ?? new string[0]);
             if (args.Length == 0)
             {
                 ShowMain(null);
@@ -91,13 +94,20 @@ namespace SimpleZip
 
             if (ShellCli.LooksLikeShellCommand(args))
             {
-                Dispatcher.BeginInvoke(new Action(() =>
+                Dispatcher.BeginInvoke(new Action(async () =>
                 {
                     int code = 0;
-                    try { code = ShellCli.Run(args); }
+                    try { code = await ShellCli.RunAsync(args); }
                     catch (Exception ex)
                     {
-                        MessageBox.Show("操作失败：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+                        if (JobRunner.Headless)
+                        {
+                            try { Console.Error.WriteLine("操作失败：" + ex.Message); } catch { }
+                        }
+                        else
+                        {
+                            MessageBox.Show("操作失败：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
+                        }
                         code = 1;
                     }
                     Shutdown(code);

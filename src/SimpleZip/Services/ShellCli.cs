@@ -5,10 +5,27 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace SimpleZip.Services
 {
+    /// <summary>一键解压确认判定结果。</summary>
+    public sealed class OneClickExtractCheck
+    {
+        public bool IsCurrentFolder { get; set; }
+        public int NewTopLevelCount { get; set; }
+        public int TotalFiles { get; set; }
+        public long TotalSize { get; set; }
+        public long TotalPacked { get; set; }
+        public double Ratio { get; set; }
+        public bool HighRatio { get; set; }
+        public bool Huge { get; set; }
+        public bool ManyNewTopLevel { get; set; }
+        public bool Bomb { get; set; }
+        public bool NeedConfirm { get; set; }
+    }
+
     /// <summary>解析 Shell 扩展（7-zip.dll）传入的 7zG/7zFM 风格命令行。</summary>
     public static class ShellCli
     {
@@ -20,22 +37,78 @@ namespace SimpleZip.Services
         private static extern bool UnmapViewOfFile(IntPtr lpBaseAddress);
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr hObject);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr OpenEventW(uint dwDesiredAccess, bool bInheritHandle, string lpName);
+        [DllImport("kernel32.dll")]
+        private static extern bool SetEvent(IntPtr hEvent);
 
         private const uint FILE_MAP_READ = 0x0004;
+        private const uint EVENT_MODIFY_STATE = 0x0002;
+        private static readonly object SharedMapCacheLock = new object();
+        private static readonly Dictionary<string, List<string>> SharedMapCache = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+
+        /// <summary>在启动早期预读 -i# / -ai# 共享内存并立即通知命名事件，避免后续主题/窗口初始化延误 Explorer 解阻塞。</summary>
+        public static void PreReadSharedMaps(string[] args)
+        {
+            if (args == null) return;
+            bool afterDash = false;
+            foreach (string tok in args)
+            {
+                if (tok == "--") { afterDash = true; continue; }
+                if (afterDash) continue;
+                if (tok != null && (tok.StartsWith("-i#") || tok.StartsWith("-ai#")))
+                {
+                    int hash = tok.IndexOf('#');
+                    if (hash >= 0) ReadSharedMapCached(tok.Substring(hash + 1));
+                }
+            }
+        }
+
+        private static List<string> ReadSharedMapCached(string spec)
+        {
+            lock (SharedMapCacheLock)
+            {
+                if (SharedMapCache.TryGetValue(spec ?? "", out var cached)) return new List<string>(cached);
+            }
+            var list = ReadSharedMap(spec);
+            lock (SharedMapCacheLock) { SharedMapCache[spec ?? ""] = new List<string>(list); }
+            return list;
+        }
+
+        // 与上游 7-Zip ArchiveCommandLine.cpp 的 CEventSetEnd 相同：读完共享内存（或读取失败）后
+        // OpenEventW(EVENT_MODIFY_STATE) + SetEvent，使 Shell 扩展的 InvokeCommand 立即返回。
+        private static void SignalSharedEvent(string eventName)
+        {
+            if (string.IsNullOrEmpty(eventName)) return;
+            IntPtr ev = IntPtr.Zero;
+            try
+            {
+                ev = OpenEventW(EVENT_MODIFY_STATE, false, eventName);
+                if (ev != IntPtr.Zero) SetEvent(ev);
+            }
+            catch { }
+            finally
+            {
+                if (ev != IntPtr.Zero) CloseHandle(ev);
+            }
+        }
 
         public static List<string> ReadSharedMap(string spec)
         {
             var result = new List<string>();
             if (string.IsNullOrEmpty(spec)) return result;
-            string[] parts = spec.Split(':');
-            if (parts.Length < 2) return result;
-            string name = parts[0];
+            int colon1 = spec.IndexOf(':');
+            int colon2 = colon1 >= 0 ? spec.IndexOf(':', colon1 + 1) : -1;
+            string mapName = colon1 > 0 ? spec.Substring(0, colon1) : null;
+            string sizeText = colon1 >= 0 && colon2 > colon1 ? spec.Substring(colon1 + 1, colon2 - colon1 - 1) : null;
+            string eventName = colon2 >= 0 ? spec.Substring(colon2 + 1) : null;
             long totalSize = 0;
-            long.TryParse(parts[1], out totalSize);
+            if (!string.IsNullOrEmpty(sizeText)) long.TryParse(sizeText, out totalSize);
             IntPtr h = IntPtr.Zero, view = IntPtr.Zero;
             try
             {
-                h = OpenFileMapping(FILE_MAP_READ, false, name);
+                if (string.IsNullOrEmpty(mapName)) return result;
+                h = OpenFileMapping(FILE_MAP_READ, false, mapName);
                 if (h == IntPtr.Zero) return result;
                 view = MapViewOfFile(h, FILE_MAP_READ, 0, 0, new UIntPtr((uint)Math.Max(0, totalSize)));
                 if (view == IntPtr.Zero) return result;
@@ -65,6 +138,7 @@ namespace SimpleZip.Services
             {
                 if (view != IntPtr.Zero) UnmapViewOfFile(view);
                 if (h != IntPtr.Zero) CloseHandle(h);
+                SignalSharedEvent(eventName);
             }
             return result;
         }
@@ -175,7 +249,7 @@ namespace SimpleZip.Services
             return Path.GetFileNameWithoutExtension(name);
         }
 
-        public static int Run(string[] args, Window owner = null)
+        public static async Task<int> RunAsync(string[] args, Window owner = null)
         {
             string cmd = args[0].Trim();
             bool showDialog = false, addExt = false, noArcName = false, hashMode = false;
@@ -194,7 +268,7 @@ namespace SimpleZip.Services
                     if (tok.StartsWith("-i#") || tok.StartsWith("-ai#"))
                     {
                         int hash = tok.IndexOf('#');
-                        fromMap.AddRange(ReadSharedMap(tok.Substring(hash + 1)));
+                        fromMap.AddRange(ReadSharedMapCached(tok.Substring(hash + 1)));
                         continue;
                     }
                     if (tok == "-ad") { showDialog = true; continue; }
@@ -229,7 +303,7 @@ namespace SimpleZip.Services
                         return RunCompress(inputs, archiveArg, type, showDialog, addExt, noArcName, password, levelStr, hashMode);
                     case "x":
                     case "e":
-                        return RunExtract(inputs.Count > 0 ? inputs : positional, outFolder, showDialog, password, cmd == "e");
+                        return await RunExtractAsync(inputs.Count > 0 ? inputs : positional, outFolder, showDialog, password, cmd == "e");
                     case "t":
                         return RunTest(inputs.Count > 0 ? inputs : positional, showDialog);
                     case "h":
@@ -322,7 +396,7 @@ namespace SimpleZip.Services
             }
         }
 
-        private static int RunExtract(List<string> archives, string outFolder, bool showDialog, string password, bool flat)
+        private static async Task<int> RunExtractAsync(List<string> archives, string outFolder, bool showDialog, string password, bool flat)
         {
             archives = archives.Where(a => !string.IsNullOrEmpty(a)).ToList();
             if (archives.Count == 0)
@@ -359,7 +433,7 @@ namespace SimpleZip.Services
                     // “解压到当前文件夹”：解压到压缩包所在目录
                     target = archiveDir;
                 }
-                if (!ConfirmOneClickExtract(archives, target, archiveDir))
+                if (!await ConfirmOneClickExtractAsync(archives, target, archiveDir))
                     return 0;
                 var opt = new ExtractOptions
                 {
@@ -375,18 +449,38 @@ namespace SimpleZip.Services
             }
         }
 
+        private const int NewTopLevelThreshold = 5;
+        private const long BombLargeBytes = 4L * 1024 * 1024 * 1024;
+        private const long BombHugeBytes = 20L * 1024 * 1024 * 1024;
+
         /// <summary>
-        /// 一键解压前探测：包内文件数超过 5 个时确认；解压后 >20GB，或 >4GB 且压缩比 >100:1 时按可疑压缩包炸弹额外确认。
+        /// 汇总一键解压判定：仅在解压到压缩包所在当前文件夹时统计顶层新增条目；
+        /// 解压到指定文件夹或包名同名的专用文件夹不按条目数提示。
+        /// 压缩包炸弹阈值：解压后 &gt; 20 GB，或 &gt; 4 GB 且压缩比 &gt; 100:1。
         /// </summary>
-        private static bool ConfirmOneClickExtract(List<string> archives, string target, string archiveDir)
+        public static OneClickExtractCheck AnalyzeOneClickExtract(IEnumerable<string> archives, string target, string archiveDir = null)
         {
-            const int countThreshold = 5;
-            const long bombLargeBytes = 4L * 1024 * 1024 * 1024;
-            const long bombHugeBytes = 20L * 1024 * 1024 * 1024;
+            var arcList = (archives ?? Enumerable.Empty<string>()).Where(a => !string.IsNullOrEmpty(a)).ToList();
+            if (string.IsNullOrEmpty(archiveDir) && arcList.Count > 0)
+            {
+                try { archiveDir = Path.GetDirectoryName(arcList[0]); } catch { }
+            }
+            bool isCurrentFolder = false;
+            try
+            {
+                if (!string.IsNullOrEmpty(target) && !string.IsNullOrEmpty(archiveDir))
+                {
+                    string t = Path.GetFullPath(target).TrimEnd('\\', '/');
+                    string d = Path.GetFullPath(archiveDir).TrimEnd('\\', '/');
+                    isCurrentFolder = string.Equals(t, d, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch { isCurrentFolder = false; }
+
             int totalFiles = 0;
-            long totalSize = 0;
-            long totalPacked = 0;
-            foreach (string arc in archives)
+            long totalSize = 0, totalPacked = 0;
+            var topNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string arc in arcList)
             {
                 try
                 {
@@ -399,15 +493,66 @@ namespace SimpleZip.Services
                         try { packed = new FileInfo(arc).Length; } catch { }
                     }
                     totalPacked += Math.Max(0, packed);
+                    foreach (var e in l.Entries)
+                    {
+                        string p = (e.FullPath ?? "").Replace('\\', '/').Trim('/');
+                        if (p.Length == 0) continue;
+                        int slash = p.IndexOf('/');
+                        string top = slash >= 0 ? p.Substring(0, slash) : p;
+                        if (top.Length > 0 && top != "." && top != "..") topNames.Add(top);
+                    }
                 }
                 catch { }
             }
-            double ratio = totalPacked > 0 ? (double)totalSize / totalPacked : 0;
-            bool highRatio = totalSize > bombLargeBytes && ratio > 100.0;
-            bool huge = totalSize > bombHugeBytes;
-            bool bomb = highRatio || huge;
-            bool tooMany = totalFiles > countThreshold;
-            if (!tooMany && !bomb) return true;
+            return EvaluateOneClickExtract(isCurrentFolder, topNames, target, totalFiles, totalSize, totalPacked);
+        }
+
+        /// <summary>根据汇总数据计算是否需要弹出一键解压确认。</summary>
+        public static OneClickExtractCheck EvaluateOneClickExtract(
+            bool isCurrentFolder, IEnumerable<string> topLevelNames, string target,
+            int totalFiles, long totalSize, long totalPacked)
+        {
+            var check = new OneClickExtractCheck
+            {
+                IsCurrentFolder = isCurrentFolder,
+                TotalFiles = totalFiles,
+                TotalSize = Math.Max(0, totalSize),
+                TotalPacked = Math.Max(0, totalPacked)
+            };
+            check.Ratio = check.TotalPacked > 0 ? (double)check.TotalSize / check.TotalPacked : 0;
+            if (isCurrentFolder && !string.IsNullOrEmpty(target))
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string raw in topLevelNames ?? Enumerable.Empty<string>())
+                {
+                    string name = (raw ?? "").Trim().Trim('/', '\\');
+                    if (name.Length == 0 || name == "." || name == "..") continue;
+                    if (!seen.Add(name)) continue;
+                    try
+                    {
+                        string full = Path.Combine(target, name);
+                        if (!File.Exists(full) && !Directory.Exists(full)) check.NewTopLevelCount++;
+                    }
+                    catch { check.NewTopLevelCount++; }
+                }
+            }
+            check.HighRatio = check.TotalSize > BombLargeBytes && check.Ratio > 100.0;
+            check.Huge = check.TotalSize > BombHugeBytes;
+            check.Bomb = check.HighRatio || check.Huge;
+            check.ManyNewTopLevel = isCurrentFolder && check.NewTopLevelCount > NewTopLevelThreshold;
+            check.NeedConfirm = check.ManyNewTopLevel || check.Bomb;
+            return check;
+        }
+
+        /// <summary>
+        /// 一键解压前探测：仅“解压到当前文件夹”且当前目录顶层将新增超过 5 个项目时按条目数确认；
+        /// 压缩包炸弹（解压后 &gt; 20GB，或 &gt; 4GB 且压缩比 &gt; 100:1）在任何一键解压目标下确认。
+        /// </summary>
+        private static async Task<bool> ConfirmOneClickExtractAsync(List<string> archives, string target, string archiveDir)
+        {
+            // 列表解析（启动 7z 探测）放到后台线程，保持 WPF UI 线程可响应
+            var check = await Task.Run(() => AnalyzeOneClickExtract(archives, target, archiveDir));
+            if (!check.NeedConfirm) return true;
             if (JobRunner.Headless) return true;
 
             string dest;
@@ -419,27 +564,26 @@ namespace SimpleZip.Services
             }
             catch { dest = "目标文件夹“" + (target ?? "") + "”"; }
 
-            string sizeText = totalSize > 0 ? ProgressWindow.FormatBytes(totalSize) : null;
-            string msg;
-            if (tooMany)
-            {
-                msg = "压缩包包含 " + totalFiles + " 个文件";
-                if (!string.IsNullOrEmpty(sizeText)) msg += "，解压后约 " + sizeText;
-                msg += "，将解压到" + dest + "，是否继续？";
-            }
-            else
-            {
-                msg = "压缩包解压后约 " + (sizeText ?? "未知大小") + "，将解压到" + dest + "，是否继续？";
-            }
-            if (bomb)
+            string sizeText = check.TotalSize > 0 ? ProgressWindow.FormatBytes(check.TotalSize) : null;
+            var parts = new List<string>();
+            if (check.ManyNewTopLevel)
+                parts.Add("将在" + dest + "新增 " + check.NewTopLevelCount + " 个项目");
+            if (!string.IsNullOrEmpty(sizeText))
+                parts.Add("解压后约 " + sizeText);
+            if (parts.Count == 0) parts.Add("将解压到" + dest);
+            string msg = string.Join("，", parts) + "，是否继续？";
+            if (check.Bomb)
             {
                 var sb = new StringBuilder();
                 sb.Append(msg);
                 sb.Append("\n\n");
-                if (highRatio)
+                if (check.HighRatio)
                     sb.Append("该压缩包解压后体积超过 4 GB 且压缩比高于 100:1，可能存在异常。");
-                else
+                if (check.Huge)
+                {
+                    if (check.HighRatio) sb.Append("\n");
                     sb.Append("该压缩包解压后大小超过 20 GB，占用空间较大。");
+                }
                 sb.Append("请确认来源可信并确保目标磁盘空间充足。");
                 msg = sb.ToString();
             }

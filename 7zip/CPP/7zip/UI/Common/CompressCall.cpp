@@ -118,7 +118,9 @@ static HRESULT Call7zGui(const UString &params,
   else if (event != NULL)
   {
     HANDLE handles[] = { process, *event };
-    ::WaitForMultipleObjects(Z7_ARRAY_SIZE(handles), handles, FALSE, INFINITE);
+    // 上游协议：目标程序解析 Map 后通过事件通知交接完成；这里保留同一事件协议，
+    // 并加超时兜底，避免目标程序在 SetEvent 前异常退出时阻塞 Explorer 调用线程。
+    ::WaitForMultipleObjects(Z7_ARRAY_SIZE(handles), handles, FALSE, 5000);
   }
   return S_OK;
 }
