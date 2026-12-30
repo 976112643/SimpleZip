@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -381,34 +382,125 @@ namespace SimpleZip
             Close();
         }
 
-        private void HelpButton_Click(object sender, RoutedEventArgs e)
-        {
-            UiDialogs.Show(this,
-                "选择压缩格式、等级和更新方式后点击“确定”。\n\n" +
-                "· 7Z 支持 LZMA2 与 AES-256 加密\n" +
-                "· ZIP 支持 Deflate 与 AES-256 加密\n" +
-                "· TAR、TAR.GZ、XZ、BZ2 为归档/单流压缩格式，不支持加密\n" +
-                "· 在“排除”页点击“添加排除项”，从本次待压缩的文件和文件夹树中勾选要跳过的内容；勾选父级会排除整个文件夹，展开后可只勾选下级子项",
-                "添加到压缩文件 - 帮助", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-
-        private void OptionsButton_Click(object sender, RoutedEventArgs e)
-        {
-            SelectLevel(Settings.DefaultLevel);
-            SelectFormat(Settings.DefaultFormat);
-            UpdateCombo.SelectedIndex = 0;
-            DictionaryCombo.SelectedIndex = 4;
-            WordCombo.SelectedIndex = 1;
-            ThreadBox.Text = Environment.ProcessorCount.ToString();
-            _excludeRules.Clear();
-            _excludeEnabled = true;
-            if (ExcludeEnabledToggle != null) ExcludeEnabledToggle.IsChecked = true;
-            DeleteSourceCheck.IsChecked = false;
-            UpdateFormatUI();
-            RefreshExcludeUI();
-        }
-
         // ================= 排除规则 =================
+        private void AddManualRule_Click(object sender, RoutedEventArgs e)
+        {
+            string raw = ManualExcludeBox.Text;
+            ExcludeRule rule = ExcludeRule.ParseInput(raw);
+            if (rule == null)
+            {
+                UiDialogs.Show(this,
+                    "请输入有效的匹配规则，例如：\n*.tmp、*.log、cache\\*、node_modules\\",
+                    "添加排除规则", MessageBoxButton.OK, MessageBoxImage.Information);
+                ManualExcludeBox.Focus();
+                return;
+            }
+            bool added = AddRule(rule);
+            ManualExcludeBox.Clear();
+            RefreshExcludeUI();
+            if (!added)
+            {
+                ExcludeSummaryText.Text = "规则已存在，已保留并重新启用：" + rule.ToSevenZipPattern();
+            }
+            ManualExcludeBox.Focus();
+        }
+
+        private void ManualExcludeBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                AddManualRule_Click(sender, e);
+            }
+        }
+
+        private void ExportExclude_Click(object sender, RoutedEventArgs e)
+        {
+            if (_excludeRules.Count == 0)
+            {
+                UiDialogs.Show(this, "当前没有可导出的排除规则。", "导出排除规则", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var dlg = new SaveFileDialog
+            {
+                Title = "导出排除规则",
+                FileName = "exclude-rules" + ExcludeRuleFileIO.DefaultExtension,
+                Filter = "SimpleZip 排除规则 (*.szex)|*.szex|JSON 文件 (*.json)|*.json",
+                DefaultExt = ExcludeRuleFileIO.DefaultExtension,
+                AddExtension = true,
+                OverwritePrompt = true
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            try
+            {
+                string json = ExcludeRuleFileIO.ToJson(_excludeRules, _excludeEnabled);
+                File.WriteAllText(dlg.FileName, json, new UTF8Encoding(false));
+                UiDialogs.Show(this,
+                    string.Format("已导出 {0} 条排除规则（含启用状态与总开关）。\n文件：{1}", _excludeRules.Count, dlg.FileName),
+                    "导出排除规则", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("导出排除规则失败: " + dlg.FileName, ex);
+                UiDialogs.Show(this, "导出失败：" + ex.Message, "导出排除规则", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void ImportExclude_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "导入排除规则",
+                Filter = "SimpleZip 排除规则 (*.szex;*.json)|*.szex;*.json|所有文件 (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            try
+            {
+                var info = new FileInfo(dlg.FileName);
+                if (info.Length > 2 * 1024 * 1024)
+                    throw new InvalidDataException("文件过大（超过 2 MB），不是有效的排除规则文件。");
+                string json = File.ReadAllText(dlg.FileName, Encoding.UTF8);
+                ExcludeRuleFile file = ExcludeRuleFileIO.FromJson(json);
+                int added = 0, duplicate = 0, invalid = 0;
+                foreach (ExcludeRuleFileItem item in file.Rules)
+                {
+                    ExcludeRule rule = ExcludeRuleFileIO.ToRule(item);
+                    if (rule == null) { invalid++; continue; }
+                    string key = rule.ToSevenZipPattern();
+                    ExcludeRule existing = _excludeRules.FirstOrDefault(r =>
+                        string.Equals(r.ToSevenZipPattern(), key, StringComparison.OrdinalIgnoreCase));
+                    if (existing != null)
+                    {
+                        existing.IsEnabled = rule.IsEnabled;
+                        duplicate++;
+                    }
+                    else
+                    {
+                        _excludeRules.Add(rule);
+                        added++;
+                    }
+                }
+                if (file.ExcludeEnabled.HasValue)
+                {
+                    _excludeEnabled = file.ExcludeEnabled.Value;
+                    if (ExcludeEnabledToggle != null) ExcludeEnabledToggle.IsChecked = _excludeEnabled;
+                }
+                RefreshExcludeUI();
+                string summary = string.Format("导入完成：新增 {0} 条，更新/去重 {1} 条。", added, duplicate);
+                if (invalid > 0) summary += "\n已跳过 " + invalid + " 条无效规则（空规则或含非法字符）。";
+                if (added == 0 && duplicate == 0)
+                    summary = "文件中没有可导入的有效规则。" + (invalid > 0 ? ("\n已跳过 " + invalid + " 条无效规则。") : "");
+                UiDialogs.Show(this, summary, "导入排除规则", MessageBoxButton.OK,
+                    invalid > 0 && added == 0 && duplicate == 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("导入排除规则失败: " + dlg.FileName, ex);
+                UiDialogs.Show(this, "导入失败：" + ex.Message, "导入排除规则", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
         private void Tab_Checked(object sender, RoutedEventArgs e)
         {
             if (PageGeneral == null || PageExclude == null) return;
@@ -523,6 +615,8 @@ namespace SimpleZip
             int n = _excludeRules.Count;
             int enabled = _excludeRules.Count(r => r.IsEnabled);
             int folders = _excludeRules.Count(r => r.Kind == ExcludeRuleKind.Folder);
+            int files = _excludeRules.Count(r => r.Kind == ExcludeRuleKind.File);
+            int wildcards = _excludeRules.Count(r => r.Kind == ExcludeRuleKind.Wildcard);
             ExcludeTabCountText.Text = n.ToString();
             ExcludeCountText.Text = n == 0 ? "0 条规则" : (n + " 条规则" + (enabled < n ? " · " + enabled + " 条启用" : ""));
             ExcludeEmptyHint.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -531,7 +625,8 @@ namespace SimpleZip
             ExcludeAddPanel.Opacity = _excludeEnabled ? 1.0 : 0.55;
             ExcludeMainPanel.Opacity = _excludeEnabled ? 1.0 : 0.62;
             ExcludeSummaryText.Text = "共 " + n + " 条规则" + (_excludeEnabled ? "" : "（已关闭，不生效）");
-            ExcludeGeometrySummaryText.Text = n == 0 ? "" : (folders + " 个文件夹 · " + (n - folders) + " 个文件");
+            ExcludeGeometrySummaryText.Text = n == 0 ? "" :
+                (folders + " 个文件夹 · " + files + " 个文件" + (wildcards > 0 ? " · " + wildcards + " 条通配规则" : ""));
             if (AddExcludeButton != null)
                 AddExcludeButton.IsEnabled = _excludeEnabled && _inputs.Count > 0;
 

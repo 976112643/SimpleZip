@@ -5,29 +5,51 @@
 <title>简单压缩 — 添加到压缩文件 · 排除规则（浅色）</title>
 <link rel="stylesheet" href="prototype-v2.css">
 <style>
-  .picker-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 12px; box-shadow: var(--shadow-card); }
-  .picker-title { font-size: 14px; font-weight: 700; color: var(--text); }
-  .picker-sub { margin-top: 4px; font-size: 11.5px; color: var(--text-2); }
-  .tree-card { flex: 1 1 auto; min-height: 0; margin-top: 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 8px 6px; overflow: auto; }
-  .tree-row { display: flex; align-items: center; height: 32px; padding: 0 8px; border-radius: 5px; color: var(--text); font-size: 12.5px; white-space: nowrap; }
-  .tree-row:hover { background: var(--hover); }
-  .tree-row.sel { background: var(--selected); }
-  .tree-row .tw { width: 20px; height: 28px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--text-3); }
-  .tree-row .tw svg { width: 10px; height: 10px; }
-  .tree-row .sp { width: 20px; flex: none; }
-  .cb { width: 18px; height: 18px; border-radius: 4px; border: 1.4px solid var(--border-strong); background: var(--input-bg); display: inline-flex; align-items: center; justify-content: center; flex: none; margin-right: 7px; }
-  .cb svg { width: 12px; height: 12px; display: none; }
-  .cb.on, .cb.partial { background: var(--accent); border-color: var(--accent); }
-  .cb.on svg, .cb.partial svg { display: block; }
-  .tree-row .fi { width: 16px; height: 16px; margin-right: 7px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
-  .tree-row .fi svg { width: 15px; height: 15px; }
-  .tree-row .nm { overflow: hidden; text-overflow: ellipsis; }
-  .tree-row .tag { margin-left: auto; padding-left: 14px; font-size: 10.5px; color: var(--text-3); }
-  .picker-foot { flex: none; display: flex; align-items: center; gap: 10px; padding-top: 11px; }
-  .picker-sum { font-size: 11.5px; color: var(--text-2); }
-  .picker-sum b { color: var(--accent-text); }
-  .picker-actions { margin-left: auto; display: flex; gap: 8px; }
-  .picker-note { flex: none; margin-top: 8px; font-size: 11px; color: var(--text-3); }
+  .ex-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ex-head { flex: none; display: flex; align-items: center; }
+  .ex-title { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 700; color: var(--text); }
+  .ex-title .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .ex-sub { margin: 4px 0 0 14px; font-size: 11.5px; color: var(--text-2); }
+  .ex-enable { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text); }
+  .chip { border-radius: 9px; padding: 4px 9px; font-size: 10.5px; font-weight: 600; background: var(--selected); color: var(--accent-text); }
+  .sw { width: 40px; height: 22px; border-radius: 11px; background: var(--accent); padding: 2px; display: flex; justify-content: flex-end; }
+  .sw i { width: 18px; height: 18px; border-radius: 50%; background: #fff; display: block; }
+  .ex-add { flex: none; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; box-shadow: var(--shadow-card); }
+  .ex-add-top { display: flex; align-items: center; gap: 12px; }
+  .ex-add-top .hint b { color: var(--text); font-weight: 600; }
+  .ex-add-top .hint { font-size: 12px; color: var(--text-2); line-height: 18px; }
+  .ex-add-top .hint small { display: block; font-size: 11.5px; color: var(--text-3); }
+  .ex-actions { margin-left: auto; display: flex; gap: 8px; flex: none; }
+  .btn.ex-primary { background: var(--accent); color: #fff; border-color: transparent; }
+  .ex-rule-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .ex-rule-row label { font-size: 12px; color: var(--text-2); flex: none; }
+  .ex-rule-row .input { flex: 1; height: 34px; }
+  .ex-rule-row .input .ph { color: var(--text-3); font-size: 12px; }
+  .ex-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 248px; gap: 12px; }
+  .ex-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; box-shadow: var(--shadow-card); }
+  .ex-card-head { padding: 11px 12px 8px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--text); }
+  .ex-card-head .cnt { font-size: 11.5px; font-weight: 400; color: var(--text-3); }
+  .ex-card-head .link { margin-left: auto; color: var(--accent); font-size: 12px; }
+  .ex-cols, .ex-row { display: grid; grid-template-columns: 28px 1fr 66px 74px 44px 28px; align-items: center; padding: 0 12px; column-gap: 6px; }
+  .ex-cols { height: 24px; font-size: 10.5px; color: var(--text-3); border-bottom: 1px solid var(--border); }
+  .ex-list { flex: 1; overflow: auto; }
+  .ex-row { min-height: 38px; border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--text); }
+  .ex-row.off { opacity: .48; }
+  .ex-ico { width: 22px; height: 22px; border-radius: 5px; background: var(--selected); color: var(--accent-text); display: flex; align-items: center; justify-content: center; }
+  .ex-ico svg { width: 13px; height: 13px; }
+  .ex-kind { display: inline-block; padding: 2px 7px; border-radius: 8px; background: var(--panel-2); color: var(--text-2); font-size: 10.5px; justify-self: start; }
+  .ex-scope { font-size: 11.5px; color: var(--text-2); }
+  .ex-sw { width: 34px; height: 18px; border-radius: 9px; background: var(--accent); padding: 2px; display: flex; justify-content: flex-end; justify-self: center; }
+  .ex-sw i { width: 14px; height: 14px; background: #fff; border-radius: 50%; }
+  .ex-sw.off { background: var(--border-strong); justify-content: flex-start; }
+  .ex-del { color: var(--text-2); display: flex; justify-content: center; }
+  .ex-del svg { width: 14px; height: 14px; }
+  .ex-card-foot { padding: 8px 12px; border-top: 1px solid var(--border); display: flex; font-size: 11.5px; color: var(--text-2); }
+  .ex-card-foot span:last-child { margin-left: auto; color: var(--text-3); }
+  .ex-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .ex-side .box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 11.5px; color: var(--text-2); line-height: 18px; box-shadow: var(--shadow-card); }
+  .ex-side .box b { display: block; color: var(--text); font-size: 12.5px; margin-bottom: 5px; }
+  .ex-side code { font-family: Consolas, "Courier New", monospace; font-size: 11px; color: var(--accent-text); }
 </style>
 </head>
 <body class="dialog-canvas theme-light">
@@ -57,104 +79,96 @@
 
     <div class="tabs">
       <div class="tab">常规</div>
-      <div class="tab active">排除 <span class="count">4</span></div>
+      <div class="tab active">排除 <span class="count">5</span></div>
       <div class="tab-hint">
         <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="5.2"/><path d="M7 6.2v3.3M7 4.4v0.2"/></svg>
         排除规则仅作用于当前压缩任务
       </div>
     </div>
 
-    <!-- 添加排除项展开后的树形选择层：以本次待压缩源为根 -->
-    <div class="picker-wrap">
-      <div class="picker-title">选择要排除的文件或文件夹</div>
-      <div class="picker-sub">以本次待压缩源为根目录。勾选父级将排除整个文件夹，展开父级后可勾选下级文件或子文件夹。</div>
-
-      <div class="tree-card">
-        <div class="tree-row">
-          <span class="tw"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5L6.8 5 3 8.5"/></svg></span>
-          <span class="cb partial"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2.5 6h7"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.4l1.4 1.4h5.4c.6 0 1.1.5 1.1 1.1v6.2c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.2Z"/></svg></span>
-          <span class="nm">产品资料</span><span class="tag">压缩源根目录</span>
+    <div class="ex-wrap">
+      <div class="ex-head">
+        <div>
+          <div class="ex-title"><span class="dot"></span>排除文件与文件夹</div>
+          <div class="ex-sub">在压缩时跳过指定的文件、文件夹或通配符规则，不写入压缩包</div>
         </div>
+        <div class="ex-enable"><span class="chip">已启用</span><span>启用排除</span><span class="sw"><i></i></span></div>
+      </div>
 
-        <div class="tree-row" style="padding-left:28px">
-          <span class="tw"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5L6.8 5 3 8.5"/></svg></span>
-          <span class="cb on"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.2l2.4 2.4 5.2-5.4"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.4l1.4 1.4h5.4c.6 0 1.1.5 1.1 1.1v6.2c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.2Z"/></svg></span>
-          <span class="nm">node_modules</span><span class="tag">整项排除 → node_modules\*</span>
+      <div class="ex-add">
+        <div class="ex-add-top">
+          <div class="hint"><b>从本次待压缩的文件和文件夹中选择要跳过的内容</b>
+            <small>勾选父级将排除整个文件夹，展开后可勾选下级文件或子文件夹；也可以直接输入通配符或目录规则</small>
+          </div>
+          <div class="ex-actions">
+            <div class="btn ex-primary">＋ 添加排除项</div>
+            <div class="btn">导入</div>
+            <div class="btn">导出</div>
+          </div>
         </div>
-
-        <div class="tree-row" style="padding-left:28px">
-          <span class="tw"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5L6.8 5 3 8.5"/></svg></span>
-          <span class="cb on"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.2l2.4 2.4 5.2-5.4"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.4l1.4 1.4h5.4c.6 0 1.1.5 1.1 1.1v6.2c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.2Z"/></svg></span>
-          <span class="nm">缓存</span><span class="tag">整项排除 → 缓存\*</span>
-        </div>
-
-        <div class="tree-row" style="padding-left:28px">
-          <span class="tw"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(90 5 5)"><path d="M3 1.5L6.8 5 3 8.5"/></svg></span>
-          <span class="cb partial"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2.5 6h7"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.4l1.4 1.4h5.4c.6 0 1.1.5 1.1 1.1v6.2c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.2Z"/></svg></span>
-          <span class="nm">文档</span><span class="tag">半选：仅排除部分子项</span>
-        </div>
-
-        <div class="tree-row" style="padding-left:52px">
-          <span class="tw"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5L6.8 5 3 8.5"/></svg></span>
-          <span class="cb on"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.2l2.4 2.4 5.2-5.4"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.4l1.4 1.4h5.4c.6 0 1.1.5 1.1 1.1v6.2c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.2Z"/></svg></span>
-          <span class="nm">草稿</span><span class="tag">整项排除 → 文档\草稿\*</span>
-        </div>
-
-        <div class="tree-row" style="padding-left:52px">
-          <span class="sp"></span>
-          <span class="cb"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.2l2.4 2.4 5.2-5.4"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 1.8h5.1l2.5 2.5v9.9H3.8z"/><path d="M8.8 1.9v2.5h2.5"/></svg></span>
-          <span class="nm">方案.docx</span><span class="tag">未选择</span>
-        </div>
-
-        <div class="tree-row" style="padding-left:28px">
-          <span class="tw"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(90 5 5)"><path d="M3 1.5L6.8 5 3 8.5"/></svg></span>
-          <span class="cb partial"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2.5 6h7"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.4l1.4 1.4h5.4c.6 0 1.1.5 1.1 1.1v6.2c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.2Z"/></svg></span>
-          <span class="nm">日志</span><span class="tag">半选：仅排除部分子项</span>
-        </div>
-
-        <div class="tree-row" style="padding-left:52px">
-          <span class="sp"></span>
-          <span class="cb on"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.2l2.4 2.4 5.2-5.4"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 1.8h5.1l2.5 2.5v9.9H3.8z"/><path d="M8.8 1.9v2.5h2.5"/></svg></span>
-          <span class="nm">2026-12-29.log</span><span class="tag">排除 → 日志\2026-12-29.log</span>
-        </div>
-
-        <div class="tree-row" style="padding-left:52px">
-          <span class="sp"></span>
-          <span class="cb"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.2l2.4 2.4 5.2-5.4"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 1.8h5.1l2.5 2.5v9.9H3.8z"/><path d="M8.8 1.9v2.5h2.5"/></svg></span>
-          <span class="nm">2026-12-30.log</span><span class="tag">未选择</span>
-        </div>
-
-        <div class="tree-row" style="padding-left:28px">
-          <span class="sp"></span>
-          <span class="cb"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.2l2.4 2.4 5.2-5.4"/></svg></span>
-          <span class="fi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 1.8h5.1l2.5 2.5v9.9H3.8z"/><path d="M8.8 1.9v2.5h2.5"/></svg></span>
-          <span class="nm">产品说明.pdf</span><span class="tag">未选择</span>
+        <div class="ex-rule-row">
+          <label>匹配规则</label>
+          <div class="input"><span class="ph">输入通配符或目录规则，例如 *.tmp、*.log、cache\*、node_modules\</span></div>
+          <div class="btn">添加规则</div>
         </div>
       </div>
 
-      <div class="picker-foot">
-        <div class="picker-sum">将添加 <b>4</b> 条排除规则（勾选父级整项排除，展开后可选择下级）</div>
-        <div class="picker-actions">
-          <div class="btn">取消</div>
-          <div class="btn primary">添加到排除列表</div>
+      <div class="ex-main">
+        <div class="ex-card">
+          <div class="ex-card-head">排除列表 <span class="cnt">5 条规则</span><span class="link">清空</span></div>
+          <div class="ex-cols"><span></span><span>规则</span><span>类型</span><span>匹配范围</span><span style="text-align:center">启用</span><span></span></div>
+          <div class="ex-list">
+            <div class="ex-row">
+              <span class="ex-ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.4l1.4 1.4h5.4c.6 0 1.1.5 1.1 1.1v6.2c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.2Z"/></svg></span>
+              <span>node_modules</span><span class="ex-kind">文件夹</span><span class="ex-scope">任意层级</span>
+              <span class="ex-sw"><i></i></span>
+              <span class="ex-del"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8M6.5 5V4h3v1M5.2 5l.5 7.4c0 .6.5 1 .9 1h2.4c.5 0 .9-.4.9-1L10.8 5M7 7.2v4M9 7.2v4"/></svg></span>
+            </div>
+            <div class="ex-row">
+              <span class="ex-ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 1.8h5.1l2.5 2.5v9.9H3.8z"/><path d="M8.8 1.9v2.5h2.5"/></svg></span>
+              <span>日志\2026-12-29.log</span><span class="ex-kind">文件名</span><span class="ex-scope">相对路径</span>
+              <span class="ex-sw"><i></i></span>
+              <span class="ex-del"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8M6.5 5V4h3v1M5.2 5l.5 7.4c0 .6.5 1 .9 1h2.4c.5 0 .9-.4.9-1L10.8 5M7 7.2v4M9 7.2v4"/></svg></span>
+            </div>
+            <div class="ex-row">
+              <span class="ex-ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h7"/></svg></span>
+              <span>*.tmp</span><span class="ex-kind">通配符</span><span class="ex-scope">文件名</span>
+              <span class="ex-sw"><i></i></span>
+              <span class="ex-del"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8M6.5 5V4h3v1M5.2 5l.5 7.4c0 .6.5 1 .9 1h2.4c.5 0 .9-.4.9-1L10.8 5M7 7.2v4M9 7.2v4"/></svg></span>
+            </div>
+            <div class="ex-row off">
+              <span class="ex-ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h7"/></svg></span>
+              <span>cache\*</span><span class="ex-kind">通配符</span><span class="ex-scope">相对路径</span>
+              <span class="ex-sw off"><i></i></span>
+              <span class="ex-del"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8M6.5 5V4h3v1M5.2 5l.5 7.4c0 .6.5 1 .9 1h2.4c.5 0 .9-.4.9-1L10.8 5M7 7.2v4M9 7.2v4"/></svg></span>
+            </div>
+            <div class="ex-row">
+              <span class="ex-ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.4l1.4 1.4h5.4c.6 0 1.1.5 1.1 1.1v6.2c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.2Z"/></svg></span>
+              <span>中文 空格</span><span class="ex-kind">文件夹</span><span class="ex-scope">任意层级</span>
+              <span class="ex-sw"><i></i></span>
+              <span class="ex-del"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8M6.5 5V4h3v1M5.2 5l.5 7.4c0 .6.5 1 .9 1h2.4c.5 0 .9-.4.9-1L10.8 5M7 7.2v4M9 7.2v4"/></svg></span>
+            </div>
+          </div>
+          <div class="ex-card-foot"><span>共 5 条规则</span><span>2 个文件夹 · 1 个文件 · 2 条通配规则</span></div>
+        </div>
+
+        <div class="ex-side">
+          <div class="box"><b>匹配规则说明</b>
+            规则按压缩根目录的相对路径匹配，仅作用于当前压缩任务。<br>
+            · 勾选文件夹会递归排除全部内容，例如 <code>node_modules</code> → <code>node_modules\*</code>。<br>
+            · 可手动输入 <code>*.tmp</code>、<code>*.log</code>、<code>cache\*</code>、<code>node_modules\</code> 等通配/目录规则。<br>
+            · 列表中的规则可单独启用/禁用、删除，或通过“导入/导出”保存为 <code>.szex</code>（JSON）合并去重。
+          </div>
+          <div class="box"><b>排除结果</b>
+            将向 7-Zip 传递 4 条启用规则：<br>
+            <code>-x!*.tmp</code><br><code>-x!node_modules\*</code><br><code>-x!中文 空格\*</code><br><code>-x!日志\2026-12-29.log</code>
+          </div>
         </div>
       </div>
-      <div class="picker-note">确认后加入排除列表，列表项仍可单独启用/禁用或删除；仅启用的规则会映射为 7-Zip 的 <code>-x!</code> 参数。</div>
     </div>
   </div>
 
   <div class="dlg-footer">
-    <div class="btn ghost">帮助</div>
-    <div class="btn">选项...</div>
     <span class="footer-note">当前：<b>ZIP</b> · 标准压缩 · Deflate</span>
     <div class="grow"></div>
     <div class="btn">取消</div>

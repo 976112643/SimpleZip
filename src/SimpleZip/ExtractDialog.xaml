@@ -127,7 +127,6 @@
             <!-- 底部 -->
             <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrushLight}" BorderThickness="0,1,0,0" Padding="22,0">
                 <Grid>
-                    <Button Style="{StaticResource LinkButton}" Content="帮助" HorizontalAlignment="Left" VerticalAlignment="Center" Click="HelpButton_Click" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Style="{StaticResource BaseButton}" Content="取消" Width="76" Margin="0,0,8,0" Click="CloseButton_Click" />
                         <Button x:Name="OkButton" Style="{StaticResource PrimaryButton}" Content="确定" Width="82" IsDefault="True" Click="OkButton_Click" />

@@ -209,17 +209,6 @@ namespace SimpleZip
             Close();
         }
 
-        private void HelpButton_Click(object sender, RoutedEventArgs e)
-        {
-            UiDialogs.Show(this,
-                "选择目标文件夹与覆盖策略后点击“确定”。\n\n" +
-                "· 覆盖前询问：仅在目标位置已有同名文件时询问\n" +
-                "· 自动重命名：保留现有文件，为冲突文件追加序号\n" +
-                "· 无路径：把所有文件直接解压到目标文件夹（不创建子目录）\n" +
-                "· 若压缩包已加密，请在“解压密码”中输入密码",
-                "解压到指定文件夹 - 帮助", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;

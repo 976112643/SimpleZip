@@ -83,6 +83,14 @@ namespace SimpleZip
         [DllImport("user32.dll")]
         private static extern bool InvalidateRect(IntPtr hwnd, IntPtr rect, bool erase);
 
+        [DllImport("user32.dll")]
+        private static extern bool RedrawWindow(IntPtr hwnd, IntPtr updateRect, IntPtr updateRgn, uint flags);
+
+        private const uint RdwInvalidate = 0x0001;
+        private const uint RdwAllChildren = 0x0080;
+        private const uint RdwUpdateNow = 0x0100;
+        private const uint RdwFrame = 0x0400;
+
         private static readonly ConditionalWeakTable<Window, Attachment> Attachments = new ConditionalWeakTable<Window, Attachment>();
         private static bool? _supported;
 
@@ -192,6 +200,8 @@ namespace SimpleZip
                 catch { }
                 InstallWindowChrome();
                 window.SourceInitialized += Window_SourceInitialized;
+                window.Loaded += Window_Loaded;
+                window.ContentRendered += Window_ContentRendered;
                 window.Closed += Window_Closed;
                 ThemeManager.ThemeChanged += ThemeManager_ThemeChanged;
             }
@@ -230,7 +240,6 @@ namespace SimpleZip
             {
                 try
                 {
-                    var sw = Stopwatch.StartNew();
                     IntPtr hwnd = new WindowInteropHelper(_window).Handle;
                     if (hwnd == IntPtr.Zero) return;
                     _source = HwndSource.FromHwnd(hwnd);
@@ -243,16 +252,63 @@ namespace SimpleZip
                             _hookAdded = true;
                         }
                     }
-                    long tHook = sw.ElapsedMilliseconds;
                     ApplyDwmAttributes(hwnd, ThemeManager.IsDark);
-                    long tDwm = sw.ElapsedMilliseconds;
-                    ApplyMaterial(hwnd, ThemeManager.IsDark);
-                    long tMat = sw.ElapsedMilliseconds;
-                    if (_window is SettingsWindow)
+                    // 首帧先铺设不透明主题底色，Loaded 后再应用玻璃材质并强制重绘，
+                    // 避免 Win10 Acrylic 在窗口尚未显示时设置导致首帧未提交（需拖动才出现内容）。
+                    if (RootBorder != null)
+                        RootBorder.SetResourceReference(Border.BackgroundProperty, "AppBgBrush");
+                }
+                catch { }
+            }
+
+            private void Window_Loaded(object sender, EventArgs e)
+            {
+                if (_closed) return;
+                var sw = Stopwatch.StartNew();
+                try
+                {
+                    IntPtr hwnd = new WindowInteropHelper(_window).Handle;
+                    if (hwnd != IntPtr.Zero)
                     {
-                        Logger.Info(string.Format("设置计时: WindowGlass.SourceInitialized hook={0}ms dwm={1}ms material={2}ms",
-                            tHook, tDwm - tHook, tMat - tDwm));
+                        ApplyDwmAttributes(hwnd, ThemeManager.IsDark);
+                        long tDwm = sw.ElapsedMilliseconds;
+                        ApplyMaterial(hwnd, ThemeManager.IsDark);
+                        long tMat = sw.ElapsedMilliseconds;
+                        if (_window is SettingsWindow)
+                        {
+                            Logger.Info(string.Format("设置计时: WindowGlass.LoadedApply dwm={0}ms material={1}ms",
+                                tDwm, tMat - tDwm));
+                        }
                     }
+                }
+                catch { }
+                try { _window.UpdateLayout(); } catch { }
+                ForceRepaint();
+                try
+                {
+                    _window.Dispatcher.BeginInvoke(new Action(ForceRepaint), DispatcherPriority.ApplicationIdle);
+                }
+                catch { }
+            }
+
+            private void Window_ContentRendered(object sender, EventArgs e)
+            {
+                if (_closed) return;
+                ForceRepaint();
+            }
+
+            /// <summary>强制窗口及其子 HWND 立即重绘，确保模态子窗口首帧不依赖鼠标拖动或焦点激活。</summary>
+            private void ForceRepaint()
+            {
+                if (_closed) return;
+                try
+                {
+                    IntPtr hwnd = new WindowInteropHelper(_window).Handle;
+                    if (hwnd == IntPtr.Zero) return;
+                    try { if (RootBorder != null) RootBorder.InvalidateVisual(); } catch { }
+                    InvalidateRect(hwnd, IntPtr.Zero, false);
+                    RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero,
+                        RdwInvalidate | RdwUpdateNow | RdwAllChildren | RdwFrame);
                 }
                 catch { }
             }
@@ -272,6 +328,8 @@ namespace SimpleZip
                 _closed = true;
                 ThemeManager.ThemeChanged -= ThemeManager_ThemeChanged;
                 _window.SourceInitialized -= Window_SourceInitialized;
+                _window.Loaded -= Window_Loaded;
+                _window.ContentRendered -= Window_ContentRendered;
                 _window.Closed -= Window_Closed;
                 try { if (_source != null && _hookAdded) _source.RemoveHook(WndProc); } catch { }
                 _source = null;
@@ -286,6 +344,7 @@ namespace SimpleZip
                     if (hwnd == IntPtr.Zero) return;
                     ApplyDwmAttributes(hwnd, ThemeManager.IsDark);
                     ApplyMaterial(hwnd, ThemeManager.IsDark);
+                    ForceRepaint();
                 }
                 catch
                 {

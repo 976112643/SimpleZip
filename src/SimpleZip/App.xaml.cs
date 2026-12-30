@@ -225,7 +225,27 @@ namespace SimpleZip
                             {
                                 var md = new MessageDialog("测试", "测试", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                                 var ad = new AboutDialog();
+                                var cd = new CompressDialog(new List<string>(), null, "zip");
                                 Logger.Info("设置基准: 组件构造 OK");
+                                // 排除规则与导入导出自检（无窗口逻辑）
+                                var r1 = ExcludeRule.ParseInput("*.tmp");
+                                var r2 = ExcludeRule.ParseInput("cache\\*");
+                                var r3 = ExcludeRule.ParseInput("node_modules\\");
+                                var r4 = ExcludeRule.ParseInput("\"中文 空格\\\"");
+                                if (r1 == null || r1.ToSevenZipPattern() != "*.tmp") throw new Exception("通配符 *.tmp 解析失败");
+                                if (r2 == null || r2.ToSevenZipPattern() != "cache\\*") throw new Exception("通配符 cache\\* 解析失败");
+                                if (r3 == null || r3.Kind != ExcludeRuleKind.Folder || r3.ToSevenZipPattern() != "node_modules\\*") throw new Exception("目录 node_modules\\ 解析失败");
+                                if (r4 == null || r4.Kind != ExcludeRuleKind.Folder || r4.ToSevenZipPattern() != "中文 空格\\*") throw new Exception("中文/空格/引号目录解析失败");
+                                r3.IsEnabled = false;
+                                var list = new List<ExcludeRule> { r1, r2, r3 };
+                                string j = ExcludeRuleFileIO.ToJson(list, false);
+                                var file = ExcludeRuleFileIO.FromJson(j);
+                                if (file.Rules.Count != 3 || file.ExcludeEnabled != false) throw new Exception("导出 JSON 数量或总开关不符");
+                                var backFolder = ExcludeRuleFileIO.ToRule(file.Rules.First(x => x.Kind == "Folder"));
+                                if (backFolder == null || backFolder.IsEnabled || backFolder.ToSevenZipPattern() != "node_modules\\*") throw new Exception("导入 Folder 规则状态不符");
+                                var backWild = ExcludeRuleFileIO.ToRule(file.Rules.First(x => x.Pattern == "*.tmp"));
+                                if (backWild == null || !backWild.IsEnabled || backWild.ToSevenZipPattern() != "*.tmp") throw new Exception("导入 Wildcard 规则不符");
+                                Logger.Info("设置基准: 排除规则/导入导出自检 OK");
                             }
                             catch (Exception ex) { Logger.Error("设置基准: 组件构造失败", ex); }
                             guard.Stop();

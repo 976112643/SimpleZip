@@ -441,22 +441,43 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- 添加排除项入口（仅保留一个按钮） -->
+                        <!-- 添加排除项 / 手动匹配规则 / 导入导出 -->
                         <Grid x:Name="ExcludeAddPanel" Grid.Row="1" Margin="0,12,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="从本次待压缩的文件和文件夹中选择要跳过的内容" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Text="勾选父级将排除整个文件夹，展开后可勾选下级文件或子文件夹" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,3,0,0" />
-                            </StackPanel>
-                            <Button x:Name="AddExcludeButton" Grid.Column="1" Style="{StaticResource PrimaryButton}" Height="36" MinWidth="132" Click="OpenExcludePicker_Click" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="M7 2.6 V11.4 M2.6 7 H11.4" Stroke="{DynamicResource AccentOnBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                    <TextBlock Text="添加排除项" VerticalAlignment="Center" Foreground="{DynamicResource AccentOnBrush}" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="从本次待压缩的文件和文件夹中选择要跳过的内容" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="勾选父级将排除整个文件夹，展开后可勾选下级文件或子文件夹；也可以直接输入通配符或目录规则" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,3,0,0" />
                                 </StackPanel>
-                            </Button>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="AddExcludeButton" Style="{StaticResource PrimaryButton}" Height="36" MinWidth="132" Click="OpenExcludePicker_Click" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="M7 2.6 V11.4 M2.6 7 H11.4" Stroke="{DynamicResource AccentOnBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                            <TextBlock Text="添加排除项" VerticalAlignment="Center" Foreground="{DynamicResource AccentOnBrush}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="ImportExcludeButton" Style="{StaticResource BaseButton}" Content="导入" Height="36" MinWidth="64" Margin="8,0,0,0" Click="ImportExclude_Click" ToolTip="从 .szex 或 .json 文件导入排除规则" />
+                                    <Button x:Name="ExportExcludeButton" Style="{StaticResource BaseButton}" Content="导出" Height="36" MinWidth="64" Margin="6,0,0,0" Click="ExportExclude_Click" ToolTip="将当前排除规则与启用状态导出为 .szex / .json 文件" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid Grid.Row="1" Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="匹配规则" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBox Grid.Column="1" x:Name="ManualExcludeBox" Style="{StaticResource FluentTextBox}" Height="34"
+                                         KeyDown="ManualExcludeBox_KeyDown" ToolTip="输入通配符或目录规则，例如 *.tmp、*.log、cache\*、node_modules\" />
+                                <Button Grid.Column="2" x:Name="AddManualRuleButton" Style="{StaticResource BaseButton}" Content="添加规则" Height="34" MinWidth="88" Margin="8,0,0,0" Click="AddManualRule_Click" />
+                            </Grid>
                         </Grid>
 
                         <!-- 列表与右侧说明 -->
@@ -546,7 +567,7 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                         </ScrollViewer>
-                                        <TextBlock x:Name="ExcludeEmptyHint" Text="还没有排除项，点击“添加排除项”从待压缩源中选择" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"
+                                        <TextBlock x:Name="ExcludeEmptyHint" Text="还没有排除项，点击“添加排除项”从待压缩源中选择，或在上方手动输入匹配规则" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="20,0" Visibility="Collapsed" IsHitTestVisible="False" />
                                     </Grid>
                                     <TextBlock Grid.Row="3" Text="可通过每行右侧开关单独启用或禁用排除项" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center" Margin="0,4,0,4" />
@@ -567,6 +588,7 @@
                                         <TextBlock Text="规则按压缩根目录的相对路径匹配，仅作用于当前压缩任务。" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="18" />
                                         <TextBlock Text="· 勾选文件夹会递归排除其全部内容，例如 node_modules → node_modules\*。" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18" />
                                         <TextBlock Text="· 展开文件夹后可只勾选其中的部分文件或子文件夹，父级会显示半选状态。" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18" />
+                                        <TextBlock Text="· 可手动输入通配符或目录规则，例如 *.tmp、*.log、cache\*、node_modules\；覆盖范围与上面勾选的排除项一致。" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18" />
                                         <TextBlock Text="· 列表中的规则可单独启用或禁用，禁用的规则不会传给 7-Zip。" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18" />
                                     </StackPanel>
                                 </Border>
@@ -654,10 +676,6 @@
             <!-- 底部 -->
             <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrushLight}" BorderThickness="0,1,0,0" Padding="22,0">
                 <Grid>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <Button x:Name="HelpButton" Style="{StaticResource LinkButton}" Content="帮助" Click="HelpButton_Click" Margin="0,0,10,0" />
-                        <Button Style="{StaticResource BaseButton}" Content="选项..." Height="32" MinWidth="68" Click="OptionsButton_Click" />
-                    </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Style="{StaticResource BaseButton}" Content="取消" Width="76" Margin="0,0,8,0" Click="CloseButton_Click" />
                         <Button x:Name="OkButton" Style="{StaticResource PrimaryButton}" Content="确定" Width="82" IsDefault="True" Click="OkButton_Click" />
