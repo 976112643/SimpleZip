@@ -111,6 +111,13 @@ Copy-Item (Join-Path $root 'assets\icons\style1.ico') (Join-Path $stage 'icons\s
 Copy-Item -LiteralPath $modernDll -Destination (Join-Path $stage 'SimpleZipModernMenu.dll') -Force
 Copy-Item -LiteralPath (Join-Path $root 'scripts\modern-menu.ps1') -Destination (Join-Path $stage 'modern-menu.ps1') -Force
 
+# ---- 安装器 Shell DLL 哈希（仅内容变化时替换并短暂重启 Explorer） ----
+$classicHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $stage '7-zip.dll')).Hash.ToLower()
+$modernHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $stage 'SimpleZipModernMenu.dll')).Hash.ToLower()
+$runtimeHashes = '#define ClassicDllSha256 "' + $classicHash + '"' + "`r`n" +
+                 '#define ModernDllSha256 "' + $modernHash + '"' + "`r`n"
+[IO.File]::WriteAllText((Join-Path $root 'install\runtime-hashes.iss'), $runtimeHashes, $utf8)
+
 # ---- 稀疏 MSIX（Win11 现代右键菜单，Identity Version 使用同一版本号） ----
 & pwsh -NoProfile -File (Join-Path $root 'scripts\build-sparse.ps1') -Version $version
 if ($LASTEXITCODE -ne 0) { throw '稀疏 MSIX 打包/签名失败' }

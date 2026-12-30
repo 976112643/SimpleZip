@@ -10,8 +10,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `SimpleZip-Setup-2026.12.30.2.exe` | 安装器（Inno Setup，安装即用） |
-| `SimpleZip-2026.12.30.2-win64.zip` | 便携版压缩包（解压即用） |
+| `SimpleZip-Setup-2026.12.30.3.exe` | 安装器（Inno Setup，安装即用） |
+| `SimpleZip-2026.12.30.3-win64.zip` | 便携版压缩包（解压即用） |
 | `SimpleZip/` | 便携版展开目录（安装器暂存内容） |
 | `SHA256SUMS.txt` | 以上产物与各发布文件的 SHA-256 校验值 |
 
@@ -22,16 +22,18 @@ Inno Setup、稀疏 MSIX `Identity Version`、安装包/便携包文件名与本
 安装器使用极简流程：双击 → UAC → 进度 → 完成（无许可页、目录选择页、开始菜单组页、
 选项页、欢迎页、就绪页、占用提示页与完成页），固定安装到 `C:\Program Files\SimpleZip`。安装时自动：
 - 写入 24 个压缩包扩展名关联与 `7-zip.dll` 原生 Shell 扩展（HKLM 64 位，经典菜单保持不变）；
-- 注册 Win11 现代右键菜单：导入 `SimpleZipSparse.cer` 自签名代码签名证书（CN=SimpleZip）到本机
+- 仅在 Windows 11（OS build ≥ 22000）注册现代右键菜单：导入 `SimpleZipSparse.cer` 自签名代码签名证书（CN=SimpleZip）到本机
   “受信任的根证书颁发机构 / 受信任人”，并以原用户身份注册稀疏 MSIX（`SimpleZipSparse.msix`，
-  `AllowExternalContent` 指向 `C:\Program Files\SimpleZip`）；一级只显示一个“简单压缩”应用分组，
+  `AllowExternalContent` 指向 `C:\Program Files\SimpleZip`）；Win11 一级只显示一个“简单压缩”应用分组，
   动态提供“用简单压缩打开 / 解压到当前文件夹 / 解压到… / 添加到压缩包… / 压缩为 ZIP”，
   各命令带彩书图标（`GetIcon` 返回安装目录中 `SimpleZipModernMenu.dll` 绝对路径 + 资源 ID 101，图标含 16/20/24/32/48/256 等多尺寸）；
-  Win10 19041+ 可完成包注册但仍使用经典菜单，Win11 显示现代菜单，Win11 “显示更多选项”继续可用经典菜单；
+  Win10 不注册稀疏包，升级若检测到历史 `SimpleZip.ModernMenu` 包会自动移除并清理对应证书信任，右键恢复为仅经典菜单；
+  Win11 “显示更多选项”继续可用经典菜单；
 - 清理 `HKCU\Software\Classes` 下旧的同名用户级覆盖注册（避免遮蔽 HKLM）；
-- 注册后校验 Shell 扩展注册，并以原用户身份重启资源管理器使右键菜单立即生效；
-  复制前仅静默结束资源管理器释放 `7-zip.dll`，不强制结束正在运行的 `SimpleZip.exe`，
-  `SimpleZip.exe` / `7-zip.dll` / `SimpleZipModernMenu.dll` 使用 `restartreplace` 兜底占用情况；
+- 注册后校验 Shell 扩展注册；仅当 `7-zip.dll` / `SimpleZipModernMenu.dll` 内容变化时静默结束资源管理器并在经典注册完成后立即恢复，
+  不强制结束正在运行的 `SimpleZip.exe`，相关文件使用 `restartreplace` 兜底占用情况；
+- 现代菜单证书信任与稀疏包合并为单次 PowerShell 调用（Win11 异步注册，Win10 异步清理旧残留）；NGen 改为后台异步执行，
+  安装尾段在 Inno 日志中以 `Timing:` 记录各步骤耗时，不阻塞完成页；
 - 调用 .NET NGen 预编译 `SimpleZip.exe` 本机映像，减少首次启动 JIT 耗时；
 - 写入默认偏好（`HKCU\Software\SimpleZip\Theme = light`，已有不覆盖）；
 - 创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）；

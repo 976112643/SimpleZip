@@ -1,4 +1,4 @@
-简单压缩 2026.12.30.2（SimpleZip，WPF 版）
+简单压缩 2026.12.30.3（SimpleZip，WPF 版）
 ====================================
 
 基于 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展的 Windows 压缩软件。
@@ -10,12 +10,12 @@
 - Windows 10 / Windows 11（x64）
 - .NET Framework 4.6.2 或更高版本（Windows 10/11 系统自带，无需额外安装）
 - 安装文件关联与资源管理器右键菜单需要管理员权限
-- Windows 11 现代右键菜单依赖稀疏 MSIX 包及自签名证书信任（安装器自动注册，详见下文）；
-  Windows 10 使用经典右键菜单（19041+ 也会注册稀疏包，但现代菜单仅在 Win11 显示）
+- Windows 11 现代右键菜单仅在 OS build >= 22000 注册，依赖稀疏 MSIX 包及自签名证书信任（安装器自动注册，详见下文）；
+  Windows 10 只使用经典右键菜单；安装/升级若检测到历史 SimpleZip.ModernMenu 稀疏包会自动移除并清理证书信任
 
 安装
 ----
-推荐使用安装程序 SimpleZip-Setup-2026.12.30.2.exe：
+推荐使用安装程序 SimpleZip-Setup-2026.12.30.3.exe：
 
 1. 双击运行安装程序，确认 UAC 提权后自动安装到 C:\Program Files\SimpleZip，
    无许可页、目录选择页、开始菜单组页、选项页、欢迎页、就绪页、占用提示页与完成页，
@@ -28,15 +28,22 @@
    安装器不会强制结束正在运行的 SimpleZip.exe，占用时由 restartreplace / 重启兜底。
    安装完成后会调用 .NET NGen 预编译本机映像，减少首次启动的 JIT 延迟。
    在 Windows 10/11 资源管理器中，“简单压缩”父项及子菜单项均显示彩书图标。
-2.1 Windows 11 现代右键菜单：安装器额外注册稀疏 MSIX 包 SimpleZipSparse.msix
-   （清单声明 comServer/CLSID 与 windows.fileExplorerContextMenus，外部安装目录
-   C:\Program Files\SimpleZip，uap10:AllowExternalContent=true），并将自签名代码签名
-   证书 SimpleZipSparse.cer（CN=SimpleZip）导入本机“受信任的根证书颁发机构”和“受信任人”。
+2.1 Windows 11 现代右键菜单（仅 OS build >= 22000 注册）：安装器将自签名代码签名证书
+   SimpleZipSparse.cer（CN=SimpleZip）导入本机“受信任的根证书颁发机构”和“受信任人”，
+   并注册稀疏 MSIX 包 SimpleZipSparse.msix（清单声明 comServer/CLSID 与
+   windows.fileExplorerContextMenus，外部安装目录 C:\Program Files\SimpleZip，
+   uap10:AllowExternalContent=true），证书信任与包注册合并在一次 PowerShell 调用中，
+   并在恢复经典菜单与 Explorer 之后后台异步执行，不阻塞安装完成页
+   （Win10 跳过注册并异步清理历史残留包与证书信任）。
    Win11 资源管理器一级只显示“简单压缩”一个应用分组，内部按选中项动态显示：
    用简单压缩打开 / 解压到当前文件夹 / 解压到… / 添加到压缩包… / 压缩为 ZIP，
    各命令带彩书图标（GetIcon 返回安装目录中 SimpleZipModernMenu.dll 绝对路径 + 资源 ID 101，
    图标含 16/20/24/32/48/256 等多尺寸）。
    经典 7-zip.dll 扩展保持不变，Win11“显示更多选项”与 Win10 继续使用经典菜单。
+   Windows 10 不注册稀疏包（modern-menu.ps1 的 Register/Status 在 Win10 直接返回 Skipped）；
+   升级若检测到历史 SimpleZip.ModernMenu 包会自动 Unregister 并移除证书信任，仅保留经典菜单。
+   安装器仅在 7-zip.dll / SimpleZipModernMenu.dll 内容变化时短暂停止并恢复 Explorer；
+   NGen 预编译改为后台异步启动；Inno 安装日志中以 Timing: 记录各步骤耗时。
 3. 安装器自动创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）。
 4. 安装器会写入默认主题：HKCU\Software\SimpleZip\Theme = light（字符串）；
    已有用户设置不覆盖。
@@ -45,7 +52,7 @@
    - 开始菜单“修复压缩包关联与右键菜单”（会请求管理员权限）
    - 命令行（管理员）：SimpleZip.exe --register-assoc（完成后自动重启资源管理器）
 
-也可直接解压便携版 SimpleZip-2026.12.30.2-win64.zip 后运行 SimpleZip.exe；
+也可直接解压便携版 SimpleZip-2026.12.30.3-win64.zip 后运行 SimpleZip.exe；
 便携版需要手动以管理员身份运行一次 SimpleZip.exe --register-assoc 以启用
 资源管理器右键菜单和文件关联。
 
@@ -163,12 +170,14 @@ SimpleZip.exe "<文件夹路径>"           启动主窗口并打开该文件夹
 非管理员执行需要管理员权限的命令时，程序会自动请求 UAC 提权；
 如果取消 UAC 或无法提权，会给出明确提示。
 
-Win11 现代菜单诊断（PowerShell）：
+Win11 现代菜单诊断（PowerShell，仅 Windows 11 build >= 22000 启用；Win10 返回 Skipped）：
   powershell -ExecutionPolicy Bypass -File modern-menu.ps1 -Action Status
-    查询稀疏包注册状态（Status=Ok 表示已注册）
+    查询稀疏包注册状态（Win11 Status=Ok 表示已注册；Win10 返回 Status=Skipped）
   powershell -ExecutionPolicy Bypass -File modern-menu.ps1 -Action Register -Package "C:\Program Files\SimpleZip\SimpleZipSparse.msix" -ExternalLocation "C:\Program Files\SimpleZip"
-    手动重新注册现代菜单（需先导入 SimpleZipSparse.cer 信任）
-  日志写入 %LOCALAPPDATA%\SimpleZip\logs\simplezip.log（SparseMenu / ModernMenu 标记）。
+    手动重新注册现代菜单（仅 Win11 执行，需先导入 SimpleZipSparse.cer 信任；Win10 返回 Skipped）
+  powershell -ExecutionPolicy Bypass -File modern-menu.ps1 -Action Install -Package "C:\Program Files\SimpleZip\SimpleZipSparse.msix" -ExternalLocation "C:\Program Files\SimpleZip" -Cert "C:\Program Files\SimpleZip\SimpleZipSparse.cer"
+    单次执行现代菜单安装逻辑（Win11 导入信任并注册；Win10 跳过注册并清理历史稀疏包与证书信任）
+  日志写入 %LOCALAPPDATA%\SimpleZip\logs\simplezip.log（[SparseMenu] 标记与各步 TIMING 耗时）。
 
 Shell 扩展兼容参数
 ------------------

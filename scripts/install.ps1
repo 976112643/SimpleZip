@@ -21,11 +21,8 @@ if ($Unregister) {
     $sparseScript = Join-Path $InstallDir 'modern-menu.ps1'
     if (-not (Test-Path -LiteralPath $sparseScript)) { $sparseScript = Join-Path $root 'scripts\modern-menu.ps1' }
     if (Test-Path -LiteralPath $sparseScript) {
-        [void](Invoke-SparseMenuScript $sparseScript @('-Action', 'Unregister', '-PackageName', 'SimpleZip.ModernMenu'))
         $cer = Join-Path $InstallDir 'SimpleZipSparse.cer'
-        if (Test-Path -LiteralPath $cer) {
-            [void](Invoke-SparseMenuScript $sparseScript @('-Action', 'UninstallTrust', '-Cert', $cer))
-        }
+        [void](Invoke-SparseMenuScript $sparseScript @('-Action', 'Uninstall', '-PackageName', 'SimpleZip.ModernMenu', '-Cert', $cer))
     }
     $exe = Join-Path $InstallDir 'SimpleZip.exe'
     if (Test-Path -LiteralPath $exe) {
@@ -63,27 +60,29 @@ if ($p.ExitCode -ne 0) {
     throw "注册文件关联失败 (exit $($p.ExitCode))。请确认以管理员身份运行，并关闭占用 7-zip.dll 的程序。"
 }
 
-# Win11 现代右键菜单：先导入自签名证书信任（管理员），再为当前用户注册稀疏 MSIX。
+# Win11 现代右键菜单：仅 Windows 11（build >= 22000）注册；合并为一次 PowerShell 调用（证书信任 + 稀疏包），
+# Win10 上脚本会直接跳过注册并清理历史残留包/证书信任，不影响经典右键菜单。
 $sparseScript = Join-Path $InstallDir 'modern-menu.ps1'
 $sparseMsix = Join-Path $InstallDir 'SimpleZipSparse.msix'
 $sparseCer = Join-Path $InstallDir 'SimpleZipSparse.cer'
+$isWin11 = ([Environment]::OSVersion.Version.Build -ge 22000)
 if ((Test-Path -LiteralPath $sparseScript) -and (Test-Path -LiteralPath $sparseMsix) -and (Test-Path -LiteralPath $sparseCer)) {
     try {
-        if (-not (Invoke-SparseMenuScript $sparseScript @('-Action', 'InstallTrust', '-Cert', $sparseCer))) {
-            Write-Warning 'Win11 现代右键菜单证书信任导入失败；经典右键菜单不受影响。'
-        } elseif (-not (Invoke-SparseMenuScript $sparseScript @('-Action', 'Register', '-Package', $sparseMsix, '-ExternalLocation', $InstallDir, '-PackageName', 'SimpleZip.ModernMenu'))) {
-            Write-Warning 'Win11 现代右键菜单稀疏包注册失败；经典右键菜单不受影响。'
-        } else {
-            [void](Invoke-SparseMenuScript $sparseScript @('-Action', 'Status', '-PackageName', 'SimpleZip.ModernMenu'))
+        if (-not (Invoke-SparseMenuScript $sparseScript @('-Action', 'Install', '-Package', $sparseMsix, '-ExternalLocation', $InstallDir, '-Cert', $sparseCer, '-PackageName', 'SimpleZip.ModernMenu'))) {
+            if ($isWin11) {
+                Write-Warning 'Win11 现代右键菜单注册失败；经典右键菜单不受影响。'
+            } else {
+                Write-Warning 'Win10 清理历史现代菜单稀疏包/证书信任失败；经典右键菜单不受影响。'
+            }
         }
     } catch {
-        Write-Warning ("Win11 现代右键菜单注册异常（经典右键菜单不受影响）：" + $_.Exception.Message)
+        Write-Warning ("现代菜单处理异常（经典右键菜单不受影响）：" + $_.Exception.Message)
     }
-} else {
+} elseif ($isWin11) {
     Write-Warning '发布目录缺少现代菜单稀疏包文件，已跳过 Win11 现代菜单注册；经典右键菜单不受影响。'
 }
 
 $p2 = Start-Process -FilePath $exe -ArgumentList '--assoc-status' -PassThru -Wait
 Write-Host ("已安装到 {0}；当前生效压缩包关联：{1}/24。" -f $InstallDir, $p2.ExitCode)
 Write-Host '如资源管理器右键菜单未立即刷新，请按 F5 刷新或重新打开资源管理器窗口。'
-Write-Host 'Win10 继续使用经典右键菜单；Win11 一级“简单压缩”现代菜单依赖已注册的稀疏包与受信任证书（详见 README）。'
+Write-Host 'Win10 仅使用经典右键菜单（不注册现代菜单稀疏包）；Win11 一级“简单压缩”现代菜单依赖已注册的稀疏包与受信任证书（详见 README）。'

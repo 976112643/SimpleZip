@@ -4,6 +4,7 @@
 ; 关联与原生右键扩展自动写入 HKLM 并清理 HKCU 旧覆盖，注册成功后重启资源管理器
 
 #include "version.iss"
+#include "runtime-hashes.iss"
 #define MyAppName "简单压缩"
 #define MyAppPublisher "SimpleZip"
 #define MyAppExeName "SimpleZip.exe"
@@ -52,11 +53,12 @@ AppendDefaultDirName=no
 [Languages]
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
+; 7-zip.dll 与 SimpleZipModernMenu.dll 仅在内容哈希变化时才替换，并在替换前停止 Explorer，注册完成后立即恢复
 [Files]
 Source: "..\release\SimpleZip\*"; DestDir: "{app}"; Excludes: "7-zip.dll,SimpleZip.exe,SimpleZipModernMenu.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\release\SimpleZip\7-zip.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\release\SimpleZip\7-zip.dll"; DestDir: "{app}"; Check: ShouldCopyClassicDll; Flags: ignoreversion restartreplace
 Source: "..\release\SimpleZip\SimpleZip.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "..\release\SimpleZip\SimpleZipModernMenu.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\release\SimpleZip\SimpleZipModernMenu.dll"; DestDir: "{app}"; Check: ShouldCopyModernDll; Flags: ignoreversion restartreplace
 
 [Icons]
 Name: "{group}\简单压缩"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
@@ -75,6 +77,51 @@ const
 var
   ExplorerStoppedForUpdate: Boolean;
   ExplorerRestartHandled: Boolean;
+  ClassicDllNeedsUpdate: Boolean;
+  ModernDllNeedsUpdate: Boolean;
+  InstallTotalStart: Cardinal;
+
+function GetTickCount: Cardinal; external 'GetTickCount@kernel32.dll stdcall';
+
+procedure LogElapsed(const StepName: string; StartTick: Cardinal);
+begin
+  Log('Timing: ' + StepName + ' 耗时=' + IntToStr(GetTickCount - StartTick) + 'ms');
+end;
+
+function FileHashDiffers(const TargetPath, ExpectedHash: string): Boolean;
+var
+  ActualHash: string;
+begin
+  if not FileExists(TargetPath) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  try
+    ActualHash := GetSHA256OfFile(TargetPath);
+    Result := CompareText(ActualHash, ExpectedHash) <> 0;
+  except
+    Result := True;
+  end;
+end;
+
+function ShouldCopyClassicDll: Boolean;
+begin
+  Result := ClassicDllNeedsUpdate;
+end;
+
+function ShouldCopyModernDll: Boolean;
+begin
+  Result := ModernDllNeedsUpdate;
+end;
+
+function IsWindows11: Boolean;
+var
+  Version: TWindowsVersion;
+begin
+  GetWindowsVersionEx(Version);
+  Result := (Version.Major > 10) or ((Version.Major = 10) and (Version.Build >= 22000));
+end;
 
 function ExtAt(I: Integer): string;
 begin
@@ -172,47 +219,95 @@ end;
 procedure StartExplorerIfNeeded;
 var
   ResultCode: Integer;
+  I: Integer;
 begin
   if FindWindowByClassName('Progman') <> 0 then Exit;
   if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '', ExpandConstant('{win}'), SW_SHOWNORMAL, ewNoWait, ResultCode) then
     Exec(ExpandConstant('{win}\explorer.exe'), '', ExpandConstant('{win}'), SW_SHOWNORMAL, ewNoWait, ResultCode);
+  for I := 1 to 8 do
+  begin
+    if FindWindowByClassName('Progman') <> 0 then Break;
+    Sleep(50);
+  end;
 end;
 
-{ 复制前仅静默结束资源管理器（卸载 7-zip.dll）；不强制结束正在运行的 SimpleZip 进程，
-  其占用由 restartreplace / 下次重启兜底处理，避免中断用户正在进行的压缩任务 }
+{ 仅在经典 7-zip.dll 或现代菜单 DLL 内容变化时静默结束资源管理器；
+  不强制结束正在运行的 SimpleZip 进程，由 restartreplace / 下次重启兜底，避免中断用户任务 }
 procedure StopExplorerForUpdate;
 var
   ResultCode: Integer;
+  T0: Cardinal;
 begin
+  T0 := GetTickCount;
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   if ResultCode = 0 then ExplorerStoppedForUpdate := True;
-  Sleep(250);
+  Sleep(120);
   { 若系统已自动拉起资源管理器，再结束一次，确保复制期间 DLL 不再被加载 }
   if FindWindowByClassName('Progman') <> 0 then
   begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if ResultCode = 0 then ExplorerStoppedForUpdate := True;
-    Sleep(250);
+    Sleep(120);
   end;
+  LogElapsed('停止 Explorer', T0);
 end;
 
-procedure RestartExplorerSafe;
+procedure RestoreExplorerIfStopped;
 var
-  ResultCode: Integer;
+  T0: Cardinal;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(1000);
-  { 若系统已自动重启资源管理器则不重复启动 }
-  StartExplorerIfNeeded;
+  if (not ExplorerStoppedForUpdate) or ExplorerRestartHandled then Exit;
+  T0 := GetTickCount;
+  if FindWindowByClassName('Progman') <> 0 then
+    Log('Timing: Explorer 已由系统自动重启')
+  else
+    StartExplorerIfNeeded;
   ExplorerRestartHandled := True;
+  LogElapsed('恢复 Explorer', T0);
 end;
 
 procedure DeinitializeSetup;
 begin
   if ExplorerStoppedForUpdate and (not ExplorerRestartHandled) then
+    RestoreExplorerIfStopped;
+end;
+
+{ 单次 PowerShell 调用处理现代菜单：Win11 执行证书信任 + 稀疏包注册；Win10 跳过注册并清理旧包/证书 }
+procedure RunModernMenuInstall(Async: Boolean);
+var
+  PsPath, ScriptPath, Params: string;
+  ResultCode: Integer;
+  Ok: Boolean;
+begin
+  PsPath := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  ScriptPath := ExpandConstant('{app}\modern-menu.ps1');
+  if not FileExists(ScriptPath) then
   begin
-    StartExplorerIfNeeded;
-    ExplorerRestartHandled := True;
+    Log('SparseMenu: 未找到 modern-menu.ps1，跳过 Install');
+    Exit;
+  end;
+  Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath +
+    '" -Action Install -Package "' + ExpandConstant('{app}\SimpleZipSparse.msix') +
+    '" -ExternalLocation "' + ExpandConstant('{app}') +
+    '" -Cert "' + ExpandConstant('{app}\SimpleZipSparse.cer') +
+    '" -PackageName SimpleZip.ModernMenu';
+
+  ResultCode := -1;
+  if Async then
+  begin
+    Ok := Exec(PsPath, Params, ExpandConstant('{app}'), SW_HIDE, ewNoWait, ResultCode);
+    if Ok then
+      Log('SparseMenu Install(异步) 已启动')
+    else
+      Log('SparseMenu Install(异步) 启动 PowerShell 失败，错误码=' + IntToStr(ResultCode));
+  end
+  else
+  begin
+    Ok := Exec(PsPath, Params, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if Ok then
+      Log('SparseMenu Install(同步 Win10 清理) 退出码=' + IntToStr(ResultCode))
+    else
+      Log('SparseMenu Install(同步 Win10 清理) 启动 PowerShell 失败，错误码=' + IntToStr(ResultCode));
   end;
 end;
 
@@ -229,10 +324,8 @@ begin
     Log('SparseMenu: 未找到 modern-menu.ps1，跳过 ' + Action);
     Exit;
   end;
-  if Action = 'InstallTrust' then
-    Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action InstallTrust -Cert "' + ExpandConstant('{app}\SimpleZipSparse.cer') + '"'
-  else if Action = 'Register' then
-    Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action Register -Package "' + ExpandConstant('{app}\SimpleZipSparse.msix') + '" -ExternalLocation "' + ExpandConstant('{app}') + '" -PackageName SimpleZip.ModernMenu'
+  if Action = 'Uninstall' then
+    Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action Uninstall -Cert "' + ExpandConstant('{app}\SimpleZipSparse.cer') + '" -PackageName SimpleZip.ModernMenu'
   else if Action = 'Unregister' then
     Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action Unregister -PackageName SimpleZip.ModernMenu'
   else if Action = 'UninstallTrust' then
@@ -241,7 +334,7 @@ begin
     Exit;
 
   ResultCode := -1;
-  if (Action = 'Register') or (Action = 'Unregister') then
+  if (Action = 'Unregister') or (Action = 'Uninstall') then
   begin
     { 稀疏包按用户注册/移除：优先使用原用户身份，失败时回退到当前管理员令牌 }
     Ok := ExecAsOriginalUser(PsPath, Params, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
@@ -257,17 +350,24 @@ begin
     Log('SparseMenu ' + Action + ' 启动 PowerShell 失败，错误码=' + IntToStr(ResultCode));
 end;
 
-procedure PrecompileNativeImages(const ExePath: string);
+{ 后台异步 NGen：不阻塞安装完成页，安装器退出后 NGen 继续完成本机映像预编译 }
+procedure StartNgenAsync(const ExePath: string);
 var
   NgenPath: string;
   ResultCode: Integer;
+  T0: Cardinal;
 begin
   NgenPath := ExpandConstant('{win}\Microsoft.NET\Framework64\v4.0.30319\ngen.exe');
-  if not FileExists(NgenPath) then Exit;
-  if Exec(NgenPath, 'install "' + ExePath + '" /nologo', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    Log('SimpleZip NGen 退出码=' + IntToStr(ResultCode))
+  if not FileExists(NgenPath) then
+  begin
+    Log('NGen: 未找到 ngen.exe，跳过');
+    Exit;
+  end;
+  T0 := GetTickCount;
+  if Exec(NgenPath, 'install "' + ExePath + '" /nologo', ExpandConstant('{app}'), SW_HIDE, ewNoWait, ResultCode) then
+    LogElapsed('NGen 异步启动', T0)
   else
-    Log('启动 NGen 失败');
+    Log('NGen: 启动失败');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -275,32 +375,69 @@ var
   ResultCode: Integer;
   ExePath: string;
   Registered: Boolean;
+  T0: Cardinal;
 begin
   if CurStep = ssInstall then
   begin
-    StopExplorerForUpdate;
+    InstallTotalStart := GetTickCount;
+    T0 := GetTickCount;
+    ClassicDllNeedsUpdate := FileHashDiffers(ExpandConstant('{app}\7-zip.dll'), '{#ClassicDllSha256}');
+    ModernDllNeedsUpdate := FileHashDiffers(ExpandConstant('{app}\SimpleZipModernMenu.dll'), '{#ModernDllSha256}');
+    LogElapsed('检查 Shell DLL 哈希', T0);
+    Log('Timing: Shell DLL 更新判断 7-zip.dll=' + IntToStr(Ord(ClassicDllNeedsUpdate)) +
+      ' SimpleZipModernMenu.dll=' + IntToStr(Ord(ModernDllNeedsUpdate)));
+    if ClassicDllNeedsUpdate or ModernDllNeedsUpdate then
+      StopExplorerForUpdate
+    else
+      Log('Timing: Shell DLL 未变化，跳过停止/重启 Explorer');
   end
   else if CurStep = ssPostInstall then
   begin
     ExePath := ExpandConstant('{app}\SimpleZip.exe');
-    { 预编译本机映像，避免首次启动时 JIT 造成明显延迟 }
-    PrecompileNativeImages(ExePath);
+    LogElapsed('文件复制阶段(含 Shell DLL 检测)', InstallTotalStart);
+
+    T0 := GetTickCount;
     ResultCode := 1;
     if FileExists(ExePath) then
       Exec(ExePath, '--register-assoc --no-restart', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    LogElapsed('经典关联注册 --register-assoc', T0);
+
+    T0 := GetTickCount;
     Registered := (ResultCode = 0) and VerifyShellRegistration;
-    { Win11 现代右键菜单：导入自签名证书信任并注册稀疏 MSIX；失败不影响已安装的经典右键菜单 }
+    LogElapsed('校验经典 Shell 注册', T0);
+
+    { 先恢复资源管理器，保证桌面尽快可用；再启动现代菜单相关处理 }
+    RestoreExplorerIfStopped;
+
+    { 现代右键菜单：单次 PowerShell 调用；Win11 后台异步注册，Win10 同步跳过并清理旧残留；失败不影响经典菜单 }
     if FileExists(ExpandConstant('{app}\modern-menu.ps1')) then
     begin
-      RunModernMenuAction('InstallTrust');
-      RunModernMenuAction('Register');
-    end;
-    { 无论注册结果如何都先恢复资源管理器，避免异常时桌面无响应 }
-    RestartExplorerSafe;
+      T0 := GetTickCount;
+      if IsWindows11 then
+      begin
+        RunModernMenuInstall(True);
+        LogElapsed('Win11 现代菜单异步注册启动', T0);
+      end
+      else
+      begin
+        Log('Timing: Win10 跳过现代菜单注册，异步清理历史稀疏包/证书信任（单次 PowerShell）');
+        RunModernMenuInstall(True);
+        LogElapsed('Win10 现代菜单残留清理(异步)启动', T0);
+      end;
+    end
+    else
+      Log('SparseMenu: 未找到 modern-menu.ps1，跳过现代菜单处理');
+
+    { NGen 放后台异步，不阻塞安装完成 }
+    T0 := GetTickCount;
+    StartNgenAsync(ExePath);
+    LogElapsed('NGen 异步启动阶段', T0);
+
+    LogElapsed('ssPostInstall 总耗时(不含异步子进程)', InstallTotalStart);
+
     if Registered then
     begin
-      { 注册成功后资源管理器已按新扩展重启，右键菜单立即生效 }
-      Log('Shell 扩展注册成功，资源管理器已重启');
+      Log('Shell 扩展注册成功');
     end
     else
     begin
@@ -325,9 +462,8 @@ begin
   begin
     ResultCode := 1;
     ExePath := ExpandConstant('{app}\SimpleZip.exe');
-    { 先移除 Win11 现代菜单稀疏包与证书信任，再移除经典右键扩展 }
-    RunModernMenuAction('Unregister');
-    RunModernMenuAction('UninstallTrust');
+    { 一次 PowerShell 调用移除稀疏包与证书信任（无论 Win10/Win11 都清理历史残留），再移除经典右键扩展 }
+    RunModernMenuAction('Uninstall');
     if FileExists(ExePath) then
       Exec(ExePath, '--unregister-assoc', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if ResultCode <> 0 then
