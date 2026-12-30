@@ -30,6 +30,7 @@
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Net.Http" />
     <Resource Include="Assets\*.png" />
     <Resource Include="Assets\app.ico" />
   </ItemGroup>

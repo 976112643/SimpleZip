@@ -10,8 +10,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `SimpleZip-Setup-2026.12.30.3.exe` | 安装器（Inno Setup，安装即用） |
-| `SimpleZip-2026.12.30.3-win64.zip` | 便携版压缩包（解压即用） |
+| `SimpleZip-Setup-2026.12.30.4.exe` | 安装器（Inno Setup，安装即用） |
+| `SimpleZip-2026.12.30.4-win64.zip` | 便携版压缩包（解压即用） |
 | `SimpleZip/` | 便携版展开目录（安装器暂存内容） |
 | `SHA256SUMS.txt` | 以上产物与各发布文件的 SHA-256 校验值 |
 
@@ -84,8 +84,21 @@ Inno Setup、稀疏 MSIX `Identity Version`、安装包/便携包文件名与本
   “设置 → 文件关联与右键菜单”页。帮助 → 关于与设置 → 关于共用 `AboutPanel`，版本、引擎、框架、许可与日志路径完全一致。
 - 设置窗口：对齐原型采用窄侧栏 + 卡片式外观页（分段主题切换：浅色/深色/跟随系统；窗口材质双预览卡片：玻璃（亚克力）/纯色；
   系统兼容说明），保留压缩默认格式与等级、解压默认覆盖策略与默认解压位置、文件关联与右键菜单状态/修复/移除；
+  新增“检查更新”页（位于“关于”前），关于页提供“检查更新”入口；主菜单新增“帮助 → 检查更新...”直接定位到该页；
   关于页显示版本、引擎、框架、许可、运行日志路径并提供“打开日志目录”。设置打开耗时记录分段日志；主窗口空闲时离屏预热
-  设置窗口（不激活、不抢焦点），关联状态在后台线程查询后回填，避免首帧阻塞。
+  设置窗口（不激活、不抢焦点），关联状态在后台线程查询后回填，避免首帧阻塞；不随应用启动自动检查更新。
+- 检查更新与发布：`Services\UpdateService.cs` 使用 .NET 自带 `HttpClient`（TLS 1.2）+ 自带 JSON 解析，不引第三方包；
+  查询 Gitee `id0911/simple-zip` 与 GitHub `976112643/SimpleZip` 的 latest release，按 `YYYY.MM.DD.N` 四段版本比较
+  （兼容 `v` 前缀与旧 `YYYYMMDD-N`、忽略旧 `26.06`），仅接受白名单 https 的 `SimpleZip-Setup-*.exe` 资产；
+  下载到 `%TEMP%\SimpleZip-Update\`，先写 `.part` 再重命名、取消/失败清理临时文件、进度节流；
+  若发行版带 `SHA256SUMS.txt` 则校验 Setup 的 SHA256，不匹配删除并报错，无校验文件时提示未校验但仍可确认安装；
+  校验通过后可启动安装程序并退出当前实例；关键步骤以 `[Update]` 写入日志；设置页支持检查中/已是最新/发现新版本
+  （发行说明摘要、来源、GitHub/Gitee 下载按钮）/下载进度与取消/下载完成（校验结果、安装、打开所在文件夹）/错误重试，
+  离开设置窗口取消请求；新增 `--update-self-test` 无窗口纯逻辑自检与 `--update-live-test` 只读联网自检。
+- 发布流程：`scripts\publish-release.ps1` 读取当前版本创建/校验 tag `vYYYY.MM.DD.N`，GitHub 优先用 `gh`，否则用环境变量
+  `GITHUB_TOKEN` 通过 REST API 创建/更新 Release 并上传 Setup、portable zip、`SHA256SUMS.txt`；Gitee 使用环境变量
+  `GITEE_TOKEN` 调用 OpenAPI 创建 Release 并上传三个资产，未设置 token 时仅打印待执行步骤而不报错阻塞；
+  token 只从环境变量读取、不落盘不打印（详见 `README` / `docs\Release-README.txt` 的“更新与发布”章节）。
 - 运行日志：统一写入 `%LOCALAPPDATA%\SimpleZip\logs\simplezip.log`，单文件上限 2 MB、
   保留当前与最近 2 份备份；记录启动环境、Shell 共享内存与事件交接、确认框触发原因与选择、
   7-Zip 参数/退出码/进度、异常完整堆栈与全局未处理异常；密码参数自动脱敏；多进程并发安全写入。
@@ -106,6 +119,37 @@ Inno Setup、稀疏 MSIX `Identity Version`、安装包/便携包文件名与本
   `Activate + SetWindowPos(SWP_SHOWWINDOW)`、强制重绘并调用 `DwmFlush`，保证嵌套模态（压缩/解压框上再弹提示）
   首帧立即合成，且不阻塞窗口打开。
 - 24 个扩展名：`7z zip rar tar gz tgz bz2 tbz tbz2 xz txz cab iso wim lzh arj cpio deb rpm vhd vhdx dmg msi 001`。
+
+## 更新与发布
+
+更新入口：主窗口“帮助 → 检查更新...”、设置 → “检查更新”页、关于页的“检查更新”按钮。程序启动时不自动检查，只有进入“检查更新”页时后台请求。
+
+- 更新源：Gitee `https://gitee.com/api/v5/repos/id0911/simple-zip/releases/latest` 与 GitHub `https://api.github.com/repos/976112643/SimpleZip/releases/latest`（带 `User-Agent: SimpleZip/<版本>`）；解析 `tag_name/name/html_url/body/assets`，筛选 `SimpleZip-Setup-*.exe` 与 `SHA256SUMS.txt`，忽略 portable zip；下载 URL 必须为 https 且主机在 GitHub/Gitee 资源白名单内。
+- 版本规则：沿用 `YYYY.MM.DD.N`（兼容 `v` 前缀与旧 `YYYYMMDD-N`，忽略旧 `26.06`）；只有严格大于当前版本才算更新；同版本优先选择带安装包直链的候选；任一源可用且无更新即视为已是最新；两源均 404 显示“暂无发行版”。
+- 下载与安装：保存到 `%TEMP%\SimpleZip-Update\`，先写 `.part` 后重命名，取消/失败自动清理 `.part`；若有 `SHA256SUMS.txt` 则校验 Setup 的 SHA256，不匹配会删除并报错，无校验文件时提示未校验但允许用户确认后安装；下载完成可“安装更新”（启动安装程序并退出当前实例）或“打开所在文件夹”；日志以 `[Update]` 标记记录来源、选中版本、下载、校验与错误。
+- 发布脚本：`scripts\publish-release.ps1`（不修改/删除历史 release 文件，token 只从环境变量读取，不落盘、不打印）：
+
+```powershell
+# 先构建打包（自动递增当日版数并生成 release\SHA256SUMS.txt）
+pwsh -File scripts\build.ps1
+
+# 查看将执行步骤（不建 tag、不联网）
+pwsh -File scripts\publish-release.ps1 -DryRun
+
+# 发布：创建/校验 tag vYYYY.MM.DD.N；有 gh 或 GITHUB_TOKEN 时发布 GitHub，有 GITEE_TOKEN 时发布 Gitee
+$env:GITHUB_TOKEN = '...'    # GitHub PAT（也可先 gh auth login）
+$env:GITEE_TOKEN  = '...'    # Gitee 私人令牌（projects 权限）
+pwsh -File scripts\publish-release.ps1
+```
+
+缺少 `gh`/token 时脚本会打印待执行命令（`gh release create ...` 或 Gitee 手动创建 Release/上传资产步骤）并以 0 退出，不阻塞构建；可用 `-SkipGitHub`、`-SkipGitee`、`-SkipTag`、`-SkipPushTag`、`-Version` 控制。Release 资产为 `SimpleZip-Setup-YYYY.MM.DD.N.exe`、`SimpleZip-YYYY.MM.DD.N-win64.zip`、`SHA256SUMS.txt`，Release 说明取 `docs\Release-README.txt`。首次启用检查更新前需先为当前版本创建正式 Release，否则两个源 404 会显示“暂无发行版”。
+
+无窗口验证命令：
+
+```powershell
+SimpleZip.exe --update-self-test    # 纯逻辑自检（版本比较、JSON、资产筛选、SHA256SUMS、白名单、.part 清理等）
+SimpleZip.exe --update-live-test    # 只读请求 Gitee/GitHub latest release 并写入日志（网络失败不阻塞）
+```
 
 ## 界面配图
 

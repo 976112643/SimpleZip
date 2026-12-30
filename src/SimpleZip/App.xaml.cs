@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -71,6 +72,59 @@ namespace SimpleZip
                         return;
                     case "--bench-settings":
                         Dispatcher.BeginInvoke(new Action(RunSettingsBench), DispatcherPriority.ApplicationIdle);
+                        return;
+                    case "--update-self-test":
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            int code = 0;
+                            string report = "";
+                            try
+                            {
+                                bool ok = UpdateService.RunSelfTests(out report);
+                                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-update-selftest.log"), report ?? ""); } catch { }
+                                Logger.Info("[Update][SelfTest] 结果=" + (ok ? "PASS" : "FAIL"));
+                                code = ok ? 0 : 1;
+                            }
+                            catch (Exception ex)
+                            {
+                                Logger.Error("[Update][SelfTest] 异常", ex);
+                                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-update-selftest.log"), ex.ToString()); } catch { }
+                                code = 1;
+                            }
+                            Shutdown(code);
+                        }));
+                        return;
+                    case "--update-live-test":
+                        Dispatcher.BeginInvoke(new Action(async () =>
+                        {
+                            int code = 0;
+                            try
+                            {
+                                UpdateCheckResult res = await UpdateService.CheckForUpdatesAsync(CancellationToken.None).ConfigureAwait(true);
+                                string text =
+                                    "status=" + res.Status +
+                                    "\ncurrent=" + res.CurrentVersion +
+                                    "\nlatest=" + (res.LatestVersion ?? "") +
+                                    "\nsource=" + (res.SourceName ?? "") +
+                                    "\nselectedTitle=" + (res.Title ?? "") +
+                                    "\nselectedInstaller=" + (res.Selected != null && res.Selected.Installer != null ? res.Selected.Installer.Name : "") +
+                                    "\nselectedInstallerUrl=" + (res.Selected != null && res.Selected.Installer != null ? res.Selected.Installer.Url : "") +
+                                    "\nselectedChecksum=" + (res.Selected != null && res.Selected.ChecksumAsset != null ? res.Selected.ChecksumAsset.Name : "") +
+                                    "\ngiteeStatus=" + (res.GiteeStatus ?? "") +
+                                    "\ngithubStatus=" + (res.GitHubStatus ?? "") +
+                                    "\nerror=" + (res.ErrorMessage ?? "") +
+                                    "\ncheckedAtUtc=" + res.CheckedAtUtc.ToString("o");
+                                Logger.Info("[Update][LiveTest] " + text.Replace("\r", "").Replace("\n", " | "));
+                                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-update-livetest.log"), text); } catch { }
+                            }
+                            catch (Exception ex)
+                            {
+                                Logger.Error("[Update][LiveTest] 异常（不阻塞构建）", ex);
+                                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "SimpleZip-update-livetest.log"), ex.ToString()); } catch { }
+                                code = 0;
+                            }
+                            Shutdown(code);
+                        }));
                         return;
                     case "--self-test":
                         Dispatcher.BeginInvoke(new Action(() =>

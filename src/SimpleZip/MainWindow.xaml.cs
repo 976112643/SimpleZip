@@ -962,16 +962,26 @@ namespace SimpleZip
 
         private void MenuSettings_Click(object sender, RoutedEventArgs e)
         {
+            OpenSettingsPage(0);
+        }
+
+        private void MenuCheckUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            OpenSettingsPage(4);
+        }
+
+        private void OpenSettingsPage(int page)
+        {
             _settingsOpen = true;
             try
             {
                 var sw = Stopwatch.StartNew();
                 long t0 = sw.ElapsedMilliseconds;
-                var win = new SettingsWindow();
+                var win = new SettingsWindow(page);
                 long tCreate = sw.ElapsedMilliseconds;
                 win.Owner = this;
                 long tOwner = sw.ElapsedMilliseconds;
-                Logger.Info(string.Format("设置计时: 创建={0}ms 设置Owner={1}ms", tCreate - t0, tOwner - tCreate));
+                Logger.Info(string.Format("设置计时: 创建={0}ms 设置Owner={1}ms 初始页={2}", tCreate - t0, tOwner - tCreate, page));
                 win.ShowDialog();
                 long tDialog = sw.ElapsedMilliseconds;
                 RefreshFromSettings();

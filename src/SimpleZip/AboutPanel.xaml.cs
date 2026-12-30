@@ -49,5 +49,27 @@ namespace SimpleZip
                 UiDialogs.Show(Window.GetWindow(this), "无法打开日志目录：" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
+
+        private void CheckUpdateButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var settings = Window.GetWindow(this) as SettingsWindow;
+                if (settings != null)
+                {
+                    settings.NavigateToPage(4);
+                    return;
+                }
+                var win = new SettingsWindow(4);
+                var owner = Window.GetWindow(this);
+                if (owner != null && !ReferenceEquals(owner, this)) win.Owner = owner;
+                win.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("打开检查更新页失败", ex);
+                UiDialogs.Show(Window.GetWindow(this), "无法打开检查更新页：" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
     }
 }

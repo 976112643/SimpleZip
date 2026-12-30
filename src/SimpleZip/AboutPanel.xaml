@@ -21,7 +21,10 @@
             <Border Height="1" Background="{DynamicResource BorderBrushLight}" Margin="0,0,0,10" />
             <TextBlock Text="运行日志" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
             <TextBlock x:Name="LogPathText" Text="正在读取日志路径..." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,10" />
-            <Button x:Name="OpenLogButton" Style="{StaticResource BaseButton}" Content="打开日志目录" HorizontalAlignment="Left" MinWidth="130" Height="32" Click="OpenLogButton_Click" />
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="OpenLogButton" Style="{StaticResource BaseButton}" Content="打开日志目录" HorizontalAlignment="Left" MinWidth="130" Height="32" Click="OpenLogButton_Click" />
+                <Button x:Name="CheckUpdateButton" Style="{StaticResource BaseButton}" Content="检查更新" HorizontalAlignment="Left" MinWidth="110" Height="32" Margin="10,0,0,0" Click="CheckUpdateButton_Click" />
+            </StackPanel>
         </StackPanel>
     </Border>
 </UserControl>

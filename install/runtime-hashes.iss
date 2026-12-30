@@ -1,2 +1,2 @@
 #define ClassicDllSha256 "41e01eba92c3789638a62502a81709cc6eec491178c233a41ca7d59861b9cb25"
-#define ModernDllSha256 "e46d25b24231c0fd6e7d039a0039e0f4fdffaabcb93434d2aec27f457f1efa0b"
+#define ModernDllSha256 "466ca6262a20037e18cd32a78c3b35530be0a637af3afafc16d0da882e5e1c37"

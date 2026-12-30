@@ -143,6 +143,7 @@
                         </MenuItem>
                     </MenuItem>
                     <MenuItem Header="帮助(_H)" Style="{StaticResource MainMenuItemStyle}">
+                        <MenuItem Header="检查更新..." Click="MenuCheckUpdate_Click" />
                         <MenuItem Header="关于简单压缩" Click="MenuAbout_Click" />
                     </MenuItem>
                 </Menu>
