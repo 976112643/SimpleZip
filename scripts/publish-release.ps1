@@ -1,5 +1,5 @@
 ﻿# 简单压缩（SimpleZip）发布脚本
-# 版本号格式 YYYY.MM.DD.N；tag 为 vYYYY.MM.DD.N。
+# 版本号格式 YYYYMMDDNN（10 位）；tag 为 vYYYYMMDDNN。
 # 用法：
 #   pwsh -File scripts\publish-release.ps1                  # 创建/校验本地 tag，已有 token/gh 时上传 GitHub/Gitee Release
 #   pwsh -File scripts\publish-release.ps1 -DryRun          # 只打印将执行的步骤，不创建 tag、不访问网络
@@ -240,7 +240,7 @@ if (-not $Version) {
     $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
     $Version = [string]$state.version
 }
-if ($Version -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d+$') { throw "无效版本号：$Version（应为 YYYY.MM.DD.N）" }
+if ($Version -notmatch '^\d{10}$') { throw "无效版本号：$Version（应为 10 位 YYYYMMDDNN）" }
 $tag = "v$Version"
 $setupPath = Join-Path $rel "SimpleZip-Setup-$Version.exe"
 $zipPath = Join-Path $rel "SimpleZip-$Version-win64.zip"

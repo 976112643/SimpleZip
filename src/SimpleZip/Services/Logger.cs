@@ -85,10 +85,8 @@ namespace SimpleZip.Services
                 string version = "未知";
                 try
                 {
-                    var asm = typeof(Logger).Assembly;
-                    var fvi = FileVersionInfo.GetVersionInfo(asm.Location);
-                    if (!string.IsNullOrEmpty(fvi.FileVersion)) version = fvi.FileVersion;
-                    else if (asm.GetName().Version != null) version = asm.GetName().Version.ToString();
+                    // 与“关于”页/检查更新共用用户可见版本（InformationalVersion，YYYYMMDDNN）
+                    version = UpdateService.GetCurrentVersionString();
                 }
                 catch { }
                 Info("==================== SimpleZip 启动 ====================");

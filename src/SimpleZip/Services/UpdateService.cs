@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
@@ -71,6 +72,13 @@ namespace SimpleZip.Services
             }
         }
         public override string ToString()
+        {
+            // 用户可见版本统一为 10 位 YYYYMMDDNN（当日序号两位补零）
+            return string.Format(CultureInfo.InvariantCulture, "{0:D4}{1:D2}{2:D2}{3:D2}", Year, Month, Day, Sequence);
+        }
+
+        /// <summary>内部四段数字版本（用于需要四段数字的文件版本/清单版本等）。</summary>
+        public string ToFourPartString()
         {
             return string.Format(CultureInfo.InvariantCulture, "{0:D4}.{1:D2}.{2:D2}.{3}", Year, Month, Day, Sequence);
         }
@@ -168,7 +176,8 @@ namespace SimpleZip.Services
 
     /// <summary>
     /// 更新检查与安装包下载：直接使用 .NET 自带 HttpClient + DataContractJsonSerializer，不依赖第三方包。
-    /// 版本格式 YYYY.MM.DD.N；查询 Gitee 与 GitHub latest release，选择更高版本并支持从发行版下载 Setup 与 SHA256SUMS 校验。
+    /// 版本格式 YYYYMMDDNN（兼容带 v 前缀、旧 YYYY.MM.DD.N 与 YYYYMMDD-N，忽略旧 26.06）；
+    /// 查询 Gitee 与 GitHub latest release，选择更高版本并支持从发行版下载 Setup 与 SHA256SUMS 校验。
     /// </summary>
     public static class UpdateService
     {
@@ -195,7 +204,9 @@ namespace SimpleZip.Services
             "file.gitee.com"
         };
 
-        private static readonly Regex NewVersionRegex = new Regex(
+        private static readonly Regex CompactVersionRegex = new Regex(
+            @"^[vV]?(\d{4})(\d{2})(\d{2})(\d{2})$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex DottedVersionRegex = new Regex(
             @"^[vV]?(\d{4})\.(\d{1,2})\.(\d{1,2})\.(\d+)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private static readonly Regex LegacyVersionRegex = new Regex(
             @"^[vV]?(\d{4})(\d{2})(\d{2})-(\d+)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -231,10 +242,28 @@ namespace SimpleZip.Services
             try
             {
                 var asm = typeof(UpdateService).Assembly;
+                foreach (object attr in asm.GetCustomAttributes(typeof(AssemblyInformationalVersionAttribute), false))
+                {
+                    var info = attr as AssemblyInformationalVersionAttribute;
+                    if (info == null || string.IsNullOrWhiteSpace(info.InformationalVersion)) continue;
+                    string raw = info.InformationalVersion.Trim();
+                    int plus = raw.IndexOf('+');
+                    if (plus > 0) raw = raw.Substring(0, plus).Trim();
+                    AppVersion parsed;
+                    if (TryParseVersion(raw, out parsed)) return parsed.ToString();
+                }
                 var fvi = FileVersionInfo.GetVersionInfo(asm.Location);
-                if (!string.IsNullOrWhiteSpace(fvi.FileVersion)) return fvi.FileVersion.Trim();
+                string fileVersion = (fvi.FileVersion ?? "").Trim();
+                AppVersion fromFile;
+                if (!string.IsNullOrWhiteSpace(fileVersion) && TryParseVersion(fileVersion, out fromFile)) return fromFile.ToString();
                 var ver = asm.GetName().Version;
-                if (ver != null) return ver.ToString();
+                if (ver != null)
+                {
+                    string fourPart = string.Format(CultureInfo.InvariantCulture, "{0}.{1}.{2}.{3}", ver.Major, ver.Minor, ver.Build, ver.Revision);
+                    AppVersion fromAsm;
+                    if (TryParseVersion(fourPart, out fromAsm)) return fromAsm.ToString();
+                    return ver.ToString();
+                }
             }
             catch { }
             return "0.0.0.0";
@@ -245,7 +274,8 @@ namespace SimpleZip.Services
             version = default(AppVersion);
             if (string.IsNullOrWhiteSpace(text)) return false;
             string s = text.Trim();
-            Match m = NewVersionRegex.Match(s);
+            Match m = CompactVersionRegex.Match(s);
+            if (!m.Success) m = DottedVersionRegex.Match(s);
             if (!m.Success) m = LegacyVersionRegex.Match(s);
             if (!m.Success) return false;
             int year, month, day, seq;
@@ -1026,61 +1056,82 @@ namespace SimpleZip.Services
                 }
             };
 
-            test("版本解析：YYYY.MM.DD.N 与 v 前缀", () =>
+            test("版本解析：YYYYMMDDNN 与 v 前缀", () =>
             {
-                AppVersion v1, v2;
-                Assert(TryParseVersion("2026.12.30.1", out v1), "解析 2026.12.30.1 失败");
-                Assert(TryParseVersion("v2026.12.30.2", out v2), "解析 v2026.12.30.2 失败");
-                Assert(v2.CompareTo(v1) > 0, "同日版数比较错误");
-                Assert(v2.ToString() == "2026.12.30.2", "ToString 格式错误: " + v2);
+                AppVersion v3, v6, v6v, ignored;
+                Assert(TryParseVersion("2026123003", out v3), "解析 2026123003 失败");
+                Assert(TryParseVersion("2026123006", out v6), "解析 2026123006 失败");
+                Assert(TryParseVersion("v2026123006", out v6v), "解析 v2026123006 失败");
+                Assert(v6.CompareTo(v3) > 0, "2026123006 应大于 2026123003");
+                Assert(v6.CompareTo(v6v) == 0, "v 前缀应等价");
+                Assert(v6.ToString() == "2026123006", "ToString 格式错误: " + v6);
+                Assert(v3.ToString() == "2026123003", "ToString 格式错误: " + v3);
+                Assert(!TryParseVersion("2026123000", out ignored), "序号 00 不应接受");
+                Assert(!TryParseVersion("20261230061", out ignored), "11 位版本号不应接受");
+                Assert(!TryParseVersion("20261230", out ignored), "8 位版本号不应接受");
+                string cur = GetCurrentVersionString();
+                AppVersion curV;
+                Assert(TryParseVersion(cur, out curV) && cur == curV.ToString(), "当前版本应为 YYYYMMDDNN: " + cur);
             });
-            test("版本解析：兼容旧 YYYYMMDD-N，忽略 26.06", () =>
+            test("版本解析：兼容旧 YYYY.MM.DD.N 与 YYYYMMDD-N，忽略 26.06", () =>
             {
-                AppVersion oldV, cur, ignored;
-                Assert(TryParseVersion("20261229-3", out oldV), "旧格式解析失败");
-                Assert(oldV.ToString() == "2026.12.29.3", "旧格式转四段失败: " + oldV);
-                Assert(TryParseVersion("2026.12.30.1", out cur), "新格式解析失败");
-                Assert(cur.CompareTo(oldV) > 0, "跨日比较错误");
+                AppVersion oldDot, oldHyph, cur, ignored;
+                Assert(TryParseVersion("2026.12.30.5", out oldDot), "旧四段格式解析失败");
+                Assert(oldDot.ToString() == "2026123005", "旧四段格式转 10 位失败: " + oldDot);
+                Assert(TryParseVersion("v2026.12.30.2", out oldDot), "旧四段 v 前缀解析失败");
+                Assert(oldDot.ToString() == "2026123002", "旧四段 v 前缀转 10 位失败: " + oldDot);
+                Assert(TryParseVersion("2026123006", out cur), "新格式解析失败");
+                Assert(cur.CompareTo(oldDot) > 0, "2026123006 应大于 2026.12.30.2");
+                Assert(CompareVersions("2026123006", "2026.12.30.5") == 1, "2026123006 应大于 2026.12.30.5");
+                Assert(CompareVersions("2026123003", "2026123006") == -1, "2026123003 应小于 2026123006");
+                Assert(TryParseVersion("20261229-3", out oldHyph), "旧连字符格式解析失败");
+                Assert(oldHyph.ToString() == "2026122903", "旧连字符格式转 10 位失败: " + oldHyph);
+                Assert(cur.CompareTo(oldHyph) > 0, "跨日比较错误");
                 Assert(!TryParseVersion("26.06", out ignored), "26.06 应被忽略");
                 Assert(!TryParseVersion("v26.06", out ignored), "v26.06 应被忽略");
                 Assert(!TryParseVersion("2026.12.30", out ignored), "三段版本号不应接受");
-                Assert(!TryParseVersion("2026.13.40.1", out ignored), "非法日期不应接受");
-                Assert(CompareVersions("2026.12.30.2", "2026.12.30.1") == 1, "CompareVersions 结果错误");
+                Assert(!TryParseVersion("2026.13.40.1", out ignored), "旧格式非法日期不应接受");
+                Assert(!TryParseVersion("2026134006", out ignored), "新格式非法日期不应接受");
+                UpdateCandidate oldCandidate;
+                string parseErr;
+                Assert(TryParseReleaseJson("{\"tag_name\":\"2026.12.30.5\",\"assets\":[]}", UpdateSource.Gitee, out oldCandidate, out parseErr), "旧格式 Release JSON 应兼容: " + parseErr);
+                Assert(oldCandidate.VersionText == "2026123005", "旧格式 Release 版本显示错误: " + oldCandidate.VersionText);
             });
             test("资产筛选：仅 Setup exe 与 SHA256SUMS.txt", () =>
             {
-                Assert(IsInstallerAssetName("SimpleZip-Setup-2026.12.30.4.exe"), "Setup 应识别");
-                Assert(!IsInstallerAssetName("SimpleZip-2026.12.30.4-win64.zip"), "portable zip 不应识别为安装包");
-                Assert(!IsInstallerAssetName("SimpleZip-Setup-2026.12.30.4.msi"), "msi 不应识别");
-                Assert(!IsInstallerAssetName("..\\SimpleZip-Setup-2026.12.30.4.exe"), "带路径不应识别");
+                Assert(IsInstallerAssetName("SimpleZip-Setup-2026123004.exe"), "Setup 应识别");
+                Assert(!IsInstallerAssetName("SimpleZip-2026123004-win64.zip"), "portable zip 不应识别为安装包");
+                Assert(!IsInstallerAssetName("SimpleZip-Setup-2026123004.msi"), "msi 不应识别");
+                Assert(!IsInstallerAssetName("..\\SimpleZip-Setup-2026123004.exe"), "带路径不应识别");
                 Assert(IsChecksumAssetName("SHA256SUMS.txt"), "SHA256SUMS 应识别");
                 Assert(!IsChecksumAssetName("SHA256SUMS.txt.bak"), "非校验文件不应识别");
             });
             test("JSON 解析：GitHub 样例与资产筛选", () =>
             {
-                string json = "{\"tag_name\":\"v2026.12.30.4\",\"name\":\"简单压缩 2026.12.30.4\",\"html_url\":\"https://github.com/976112643/SimpleZip/releases/tag/v2026.12.30.4\",\"body\":\"## 更新\\n- 新增检查更新\",\"assets\":[{\"name\":\"SimpleZip-Setup-2026.12.30.4.exe\",\"browser_download_url\":\"https://github.com/976112643/SimpleZip/releases/download/v2026.12.30.4/SimpleZip-Setup-2026.12.30.4.exe\",\"size\":3200000},{\"name\":\"SimpleZip-2026.12.30.4-win64.zip\",\"browser_download_url\":\"https://github.com/976112643/SimpleZip/releases/download/v2026.12.30.4/SimpleZip-2026.12.30.4-win64.zip\",\"size\":5000000},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/976112643/SimpleZip/releases/download/v2026.12.30.4/SHA256SUMS.txt\",\"size\":200}]}";
+                string json = "{\"tag_name\":\"v2026123006\",\"name\":\"简单压缩 2026123006\",\"html_url\":\"https://github.com/976112643/SimpleZip/releases/tag/v2026123006\",\"body\":\"## 更新\\n- 新增检查更新\",\"assets\":[{\"name\":\"SimpleZip-Setup-2026123006.exe\",\"browser_download_url\":\"https://github.com/976112643/SimpleZip/releases/download/v2026123006/SimpleZip-Setup-2026123006.exe\",\"size\":3200000},{\"name\":\"SimpleZip-2026123006-win64.zip\",\"browser_download_url\":\"https://github.com/976112643/SimpleZip/releases/download/v2026123006/SimpleZip-2026123006-win64.zip\",\"size\":5000000},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/976112643/SimpleZip/releases/download/v2026123006/SHA256SUMS.txt\",\"size\":200}]}";
                 UpdateCandidate c;
                 string err;
                 Assert(TryParseReleaseJson(json, UpdateSource.GitHub, out c, out err), "GitHub JSON 解析失败: " + err);
-                Assert(c.VersionText == "2026.12.30.4", "版本错误: " + c.VersionText);
-                Assert(c.Title == "简单压缩 2026.12.30.4", "标题错误");
+                Assert(c.VersionText == "2026123006", "版本错误: " + c.VersionText);
+                Assert(c.Title == "简单压缩 2026123006", "标题错误");
                 Assert(c.Body.Contains("新增检查更新"), "发行说明解析错误");
-                Assert(c.Installer != null && c.Installer.Name == "SimpleZip-Setup-2026.12.30.4.exe", "安装包资产筛选错误");
+                Assert(c.Installer != null && c.Installer.Name == "SimpleZip-Setup-2026123006.exe", "安装包资产筛选错误");
                 Assert(c.ChecksumAsset != null && c.ChecksumAsset.Name == "SHA256SUMS.txt", "校验资产筛选错误");
                 Assert(c.Assets.Count == 2, "应只保留安装包与校验文件，实际=" + c.Assets.Count);
             });
             test("JSON 解析：Gitee 样例（download_url）", () =>
             {
-                string json = "{\"tag_name\":\"2026.12.30.4\",\"name\":\"SimpleZip 2026.12.30.4\",\"html_url\":\"https://gitee.com/id0911/SimpleZip/releases/tag/v2026.12.30.4\",\"body\":\"Gitee 发行说明\",\"assets\":[{\"name\":\"SimpleZip-Setup-2026.12.30.4.exe\",\"download_url\":\"https://gitee.com/id0911/SimpleZip/releases/download/v2026.12.30.4/SimpleZip-Setup-2026.12.30.4.exe\",\"size\":3200000},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://gitee.com/id0911/SimpleZip/releases/download/v2026.12.30.4/SHA256SUMS.txt\",\"size\":200}]}";
+                string json = "{\"tag_name\":\"2026123006\",\"name\":\"SimpleZip 2026123006\",\"html_url\":\"https://gitee.com/id0911/SimpleZip/releases/tag/v2026123006\",\"body\":\"Gitee 发行说明\",\"assets\":[{\"name\":\"SimpleZip-Setup-2026123006.exe\",\"download_url\":\"https://gitee.com/id0911/SimpleZip/releases/download/v2026123006/SimpleZip-Setup-2026123006.exe\",\"size\":3200000},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://gitee.com/id0911/SimpleZip/releases/download/v2026123006/SHA256SUMS.txt\",\"size\":200}]}";
                 UpdateCandidate c;
                 string err;
                 Assert(TryParseReleaseJson(json, UpdateSource.Gitee, out c, out err), "Gitee JSON 解析失败: " + err);
+                Assert(c.VersionText == "2026123006", "Gitee 版本错误: " + c.VersionText);
                 Assert(c.Installer != null && c.Installer.Url.Contains("gitee.com"), "Gitee 安装包地址解析错误");
                 Assert(c.ChecksumAsset != null, "Gitee 校验资产未识别");
             });
             test("JSON 解析：忽略白名单外资产 URL 与旧版本号", () =>
             {
-                string json = "{\"tag_name\":\"v2026.12.30.4\",\"assets\":[{\"name\":\"SimpleZip-Setup-2026.12.30.4.exe\",\"browser_download_url\":\"https://evil.example.com/SimpleZip-Setup-2026.12.30.4.exe\"}]}";
+                string json = "{\"tag_name\":\"v2026123006\",\"assets\":[{\"name\":\"SimpleZip-Setup-2026123006.exe\",\"browser_download_url\":\"https://evil.example.com/SimpleZip-Setup-2026123006.exe\"}]}";
                 UpdateCandidate c;
                 string err;
                 Assert(TryParseReleaseJson(json, UpdateSource.GitHub, out c, out err), "白名单外资产不应导致解析失败");
@@ -1090,11 +1141,11 @@ namespace SimpleZip.Services
             });
             test("选择最佳候选：版本优先，同版本优先带安装包直链，其次 GitHub", () =>
             {
-                UpdateCandidate g1 = new UpdateCandidate { Source = UpdateSource.Gitee, Version = new AppVersion(2026, 12, 30, 4), Installer = new UpdateAsset { Name = "SimpleZip-Setup-2026.12.30.4.exe", Url = "https://gitee.com/id0911/SimpleZip/releases/download/x.exe" } };
+                UpdateCandidate g1 = new UpdateCandidate { Source = UpdateSource.Gitee, Version = new AppVersion(2026, 12, 30, 4), Installer = new UpdateAsset { Name = "SimpleZip-Setup-2026123004.exe", Url = "https://gitee.com/id0911/SimpleZip/releases/download/x.exe" } };
                 UpdateCandidate gh1 = new UpdateCandidate { Source = UpdateSource.GitHub, Version = new AppVersion(2026, 12, 30, 4) };
                 Assert(SelectBestCandidate(g1, gh1) == g1, "同版本应优先有安装包直链的候选");
                 UpdateCandidate g2 = new UpdateCandidate { Source = UpdateSource.Gitee, Version = new AppVersion(2026, 12, 30, 4), Installer = g1.Installer };
-                UpdateCandidate gh2 = new UpdateCandidate { Source = UpdateSource.GitHub, Version = new AppVersion(2026, 12, 30, 4), Installer = new UpdateAsset { Name = "SimpleZip-Setup-2026.12.30.4.exe", Url = "https://github.com/976112643/SimpleZip/releases/download/x.exe" } };
+                UpdateCandidate gh2 = new UpdateCandidate { Source = UpdateSource.GitHub, Version = new AppVersion(2026, 12, 30, 4), Installer = new UpdateAsset { Name = "SimpleZip-Setup-2026123004.exe", Url = "https://github.com/976112643/SimpleZip/releases/download/x.exe" } };
                 Assert(SelectBestCandidate(g2, gh2) == gh2, "同版本均有安装包时应优先 GitHub");
                 UpdateCandidate newer = new UpdateCandidate { Source = UpdateSource.Gitee, Version = new AppVersion(2026, 12, 30, 5) };
                 Assert(SelectBestCandidate(newer, gh2) == newer, "更高版本应优先");
@@ -1103,10 +1154,10 @@ namespace SimpleZip.Services
             {
                 string h1 = new string('a', 64);
                 string h2 = new string('B', 64);
-                string text = "# comment\r\n" + h1 + "  SimpleZip-Setup-2026.12.30.4.exe\r\n" + h2 + " *SimpleZip-2026.12.30.4-win64.zip\r\ninvalid line\r\n";
+                string text = "# comment\r\n" + h1 + "  SimpleZip-Setup-2026123004.exe\r\n" + h2 + " *SimpleZip-2026123004-win64.zip\r\ninvalid line\r\n";
                 Dictionary<string, string> sums = ParseSha256Sums(text);
-                Assert(FindChecksum(sums, "SimpleZip-Setup-2026.12.30.4.exe") == h1, "Setup 校验值匹配错误");
-                Assert(FindChecksum(sums, "SimpleZip-2026.12.30.4-win64.zip") == h2.ToLowerInvariant(), "zip 校验值应转小写");
+                Assert(FindChecksum(sums, "SimpleZip-Setup-2026123004.exe") == h1, "Setup 校验值匹配错误");
+                Assert(FindChecksum(sums, "SimpleZip-2026123004-win64.zip") == h2.ToLowerInvariant(), "zip 校验值应转小写");
                 Assert(FindChecksum(sums, "missing.exe") == null, "不存在的文件不应匹配");
             });
             test("URL 白名单：仅允许 https + GitHub/Gitee 主机", () =>
@@ -1123,15 +1174,15 @@ namespace SimpleZip.Services
             });
             test("文件名清理与 .part 清理", () =>
             {
-                Assert(SanitizeFileName("..\\..\\SimpleZip-Setup-2026.12.30.4.exe") == "SimpleZip-Setup-2026.12.30.4.exe", "路径穿越清理失败");
+                Assert(SanitizeFileName("..\\..\\SimpleZip-Setup-2026123004.exe") == "SimpleZip-Setup-2026123004.exe", "路径穿越清理失败");
                 string cleaned = SanitizeFileName("SimpleZip-Setup-a<b>c?.exe");
                 Assert(cleaned.IndexOf('<') < 0 && cleaned.IndexOf('>') < 0 && cleaned.IndexOf('?') < 0, "非法字符未清理: " + cleaned);
                 string dir = Path.Combine(Path.GetTempPath(), "SimpleZip-Update-SelfTest-" + Guid.NewGuid().ToString("N"));
                 try
                 {
                     Directory.CreateDirectory(dir);
-                    string part = Path.Combine(dir, "SimpleZip-Setup-2026.12.30.4.exe.part");
-                    string keep = Path.Combine(dir, "SimpleZip-Setup-2026.12.30.4.exe");
+                    string part = Path.Combine(dir, "SimpleZip-Setup-2026123004.exe.part");
+                    string keep = Path.Combine(dir, "SimpleZip-Setup-2026123004.exe");
                     File.WriteAllText(part, "partial");
                     File.WriteAllText(keep, "complete");
                     int removed = CleanupPartialFiles(dir);

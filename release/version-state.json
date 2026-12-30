@@ -1,7 +1,7 @@
 {
   "date": "2026-12-30",
   "build": 6,
-  "version": "2026.12.30.6",
+  "version": "2026123006",
   "history": [
     {
       "version": "2026.12.30.1",
@@ -44,6 +44,13 @@
       "builtAt": "2026-12-30 23:20:23",
       "portable": "SimpleZip-2026.12.30.6-win64.zip",
       "setup": "SimpleZip-Setup-2026.12.30.6.exe"
+    },
+    {
+      "version": "2026123006",
+      "date": "2026-12-30",
+      "builtAt": "2026-12-30 23:29:26",
+      "portable": "SimpleZip-2026123006-win64.zip",
+      "setup": "SimpleZip-Setup-2026123006.exe"
     }
   ]
 }

@@ -1,5 +1,7 @@
 # 简单压缩（SimpleZip）WPF 版构建与打包脚本
-# 版本号格式：YYYY.MM.DD.N（当天第一版 N=1，同日再次打包递增；计数保存在 release\version-state.json）
+# 版本号格式：YYYYMMDDNN（10 位数字，当天第一版 NN=01，同日再次打包递增；计数保存在 release\version-state.json）
+# 用户可见版本、文件名、tag 使用 YYYYMMDDNN；程序集 FileVersion/AssemblyVersion、Inno VersionInfoVersion、
+# 稀疏 MSIX Identity Version 等必须四段数字的位置使用派生的 YYYY.MM.DD.N（N 不补零）。
 # 用法：
 #   pwsh -File scripts\build.ps1                 # 构建 WPF 程序 + 便携 zip + 安装器 + SHA256
 #   pwsh -File scripts\build.ps1 -NoInstaller    # 不编译安装器
@@ -33,15 +35,26 @@ if (Test-Path -LiteralPath $statePath) {
     if ($prevState.date -eq $today) {
         $prevBuild = 0
         if ($prevState.PSObject.Properties.Name -contains 'build') { $prevBuild = [int]$prevState.build }
-        $buildNo = $prevBuild + 1
+        $prevVersion = ''
+        if ($prevState.PSObject.Properties.Name -contains 'version') { $prevVersion = [string]$prevState.version }
+        # 旧格式 YYYY.MM.DD.N 迁移到 YYYYMMDDNN 时，沿用同一当日序号（不跳号）；
+        # 状态文件写成新格式后，下一次打包会正常 +1。
+        if ($prevVersion -match '^\d{4}\.\d{2}\.\d{2}\.\d+$') {
+            $buildNo = if ($prevBuild -gt 0) { $prevBuild } else { 1 }
+        } else {
+            $buildNo = $prevBuild + 1
+        }
     }
     if (($prevState.PSObject.Properties.Name -contains 'history') -and $prevState.history) {
         $history = @($prevState.history)
     }
 }
-$version = ($today -replace '-', '.') + '.' + $buildNo
-if ($version -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d+$') { throw "生成的版本号无效：$version" }
-Write-Host "当前构建版本: $version"
+$todayCompact = $today -replace '-', ''
+$version = '{0}{1}' -f $todayCompact, $buildNo.ToString('00')
+if ($version -notmatch '^\d{10}$') { throw "生成的版本号无效：$version（应为 10 位 YYYYMMDDNN）" }
+$fourPartVersion = ($today -replace '-', '.') + '.' + $buildNo
+if ($fourPartVersion -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d+$') { throw "派生的四段版本号无效：$fourPartVersion" }
+Write-Host "当前构建版本: $version（内部四段版本 $fourPartVersion）"
 
 # ---- 写入共享版本文件（WPF / Inno / Release README） ----
 $versionPropsPath = Join-Path $root 'src\SimpleZip\Version.props'
@@ -49,13 +62,16 @@ $versionProps = @"
 <Project>
   <PropertyGroup>
     <SimpleZipVersion>$version</SimpleZipVersion>
+    <SimpleZipFileVersion>$fourPartVersion</SimpleZipFileVersion>
   </PropertyGroup>
 </Project>
 "@
 [IO.File]::WriteAllText($versionPropsPath, $versionProps, $utf8)
 
 $versionIssPath = Join-Path $root 'install\version.iss'
-[IO.File]::WriteAllText($versionIssPath, '#define MyAppVersion "' + $version + '"' + "`r`n", $utf8)
+$versionIss = '#define MyAppVersion "' + $version + '"' + "`r`n" +
+              '#define MyAppFileVersion "' + $fourPartVersion + '"' + "`r`n"
+[IO.File]::WriteAllText($versionIssPath, $versionIss, $utf8)
 
 $readmeTemplate = Join-Path $root 'docs\Release-README.template.txt'
 $readmeOut = Join-Path $root 'docs\Release-README.txt'
@@ -119,8 +135,8 @@ $runtimeHashes = '#define ClassicDllSha256 "' + $classicHash + '"' + "`r`n" +
                  '#define ModernDllSha256 "' + $modernHash + '"' + "`r`n"
 [IO.File]::WriteAllText((Join-Path $root 'install\runtime-hashes.iss'), $runtimeHashes, $utf8)
 
-# ---- 稀疏 MSIX（Win11 现代右键菜单，Identity Version 使用同一版本号） ----
-& pwsh -NoProfile -File (Join-Path $root 'scripts\build-sparse.ps1') -Version $version
+# ---- 稀疏 MSIX（Win11 现代右键菜单，Identity Version 使用派生四段版本号） ----
+& pwsh -NoProfile -File (Join-Path $root 'scripts\build-sparse.ps1') -Version $fourPartVersion
 if ($LASTEXITCODE -ne 0) { throw '稀疏 MSIX 打包/签名失败' }
 if (-not (Test-Path (Join-Path $stage 'SimpleZipSparse.msix'))) { throw '未生成 SimpleZipSparse.msix' }
 if (-not (Test-Path (Join-Path $stage 'SimpleZipSparse.cer'))) { throw '未生成 SimpleZipSparse.cer' }

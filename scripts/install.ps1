@@ -1,4 +1,4 @@
-# 简单压缩（SimpleZip）便携版安装脚本（主要安装方式请优先使用 SimpleZip-Setup-YYYY.MM.DD.N.exe）
+# 简单压缩（SimpleZip）便携版安装脚本（主要安装方式请优先使用 SimpleZip-Setup-YYYYMMDDNN.exe）
 # 用法（管理员 PowerShell）：
 #   pwsh -File scripts\install.ps1
 #   pwsh -File scripts\install.ps1 -InstallDir "D:\Tools\SimpleZip"

@@ -136,7 +136,7 @@ README.txt                            本说明
   · 压缩默认项：默认格式与默认压缩等级
   · 解压默认：默认覆盖策略与默认解压位置（压缩包同名子文件夹 / 压缩包所在文件夹）
   · 文件关联与右键菜单：查看生效数量，一键修复/重新注册或移除关联与右键菜单（自动请求管理员权限）
-  · 检查更新：显示当前版本，从 Gitee 与 GitHub 的 latest release 查询新版本（版本号 YYYY.MM.DD.N 四段比较），
+  · 检查更新：显示当前版本，从 Gitee 与 GitHub 的 latest release 查询新版本（版本号 YYYYMMDDNN 10 位比较，兼容 v 前缀与旧格式），
     支持查看发行说明摘要、打开发行版页、从 GitHub/Gitee 下载安装包（进度条与取消），
     下载到 %TEMP%\SimpleZip-Update 并用同名 SHA256SUMS.txt 校验 SHA256；校验通过后可一键启动安装程序并退出当前实例
   · 关于：版本、引擎、框架、许可信息、运行日志路径、“打开日志目录”与“检查更新”入口（与“帮助 -> 关于”共用同一内容）
@@ -185,7 +185,9 @@ SimpleZip.exe "<文件夹路径>"           启动主窗口并打开该文件夹
 
 更新源与规则：
   · 查询 Gitee（id0911/SimpleZip）与 GitHub（976112643/SimpleZip）的 latest release API
-  · 版本号格式 YYYY.MM.DD.N（兼容 v 前缀与旧 YYYYMMDD-N；忽略旧 26.06）；只有严格大于当前版本才算更新
+  · 版本号格式 YYYYMMDDNN（10 位数字、当日序号两位补零，如 2026123006；兼容 v 前缀与旧 YYYY.MM.DD.N、YYYYMMDD-N；忽略旧 26.06）；
+    只有严格大于当前版本才算更新；程序集 FileVersion/AssemblyVersion、安装器 VersionInfoVersion、稀疏 MSIX Identity Version
+    等必须四段数字的位置由构建脚本派生为 YYYY.MM.DD.N，用户可见版本/InformationalVersion/ProductVersion/文件名/tag 统一为 YYYYMMDDNN
   · 仅选择 SimpleZip-Setup-*.exe 安装包资产（忽略便携 zip）；下载地址必须为 https 且命中 GitHub/Gitee 白名单
   · 下载保存到 %TEMP%\SimpleZip-Update\，先写入 .part 再重命名；取消/失败自动清理 .part
   · 若发行版包含 SHA256SUMS.txt 资产则下载并校验 Setup 的 SHA256，不匹配会删除安装包并报错；
@@ -197,14 +199,14 @@ SimpleZip.exe "<文件夹路径>"           启动主窗口并打开该文件夹
 发布步骤（首次发布前需要先创建正式 Release，否则客户端两源 404 会显示“暂无发行版”）：
   1. 构建并打包（自动递增当日版数并生成 release\SHA256SUMS.txt）：
        pwsh -File scripts\build.ps1
-  2. 运行发布脚本（创建/校验本地 tag vYYYY.MM.DD.N；缺少 gh/token 时只打印待执行步骤，不阻塞）：
+  2. 运行发布脚本（创建/校验本地 tag vYYYYMMDDNN；缺少 gh/token 时只打印待执行步骤，不阻塞）：
        pwsh -File scripts\publish-release.ps1
-       可选参数：-DryRun（仅打印步骤）、-SkipGitHub、-SkipGitee、-SkipTag、-SkipPushTag、-Version YYYY.MM.DD.N
+       可选参数：-DryRun（仅打印步骤）、-SkipGitHub、-SkipGitee、-SkipTag、-SkipPushTag、-Version YYYYMMDDNN
   3. GitHub 发布：优先使用已登录的 gh CLI；否则读取 GITHUB_TOKEN / GH_TOKEN，或在未设置环境 token 时
      通过 `git credential fill` 从 Git 凭据管理器只读获取 github.com 凭据（不落盘、不打印），
      通过 GitHub REST API 创建/更新 Release 并上传 Setup、portable zip、SHA256SUMS.txt。
      也可手动执行：
-       gh release create vYYYY.MM.DD.N --repo 976112643/SimpleZip --title "SimpleZip YYYY.MM.DD.N" --notes-file docs\Release-README.txt release\SimpleZip-Setup-YYYY.MM.DD.N.exe release\SimpleZip-YYYY.MM.DD.N-win64.zip release\SHA256SUMS.txt
+       gh release create vYYYYMMDDNN --repo 976112643/SimpleZip --title "SimpleZip YYYYMMDDNN" --notes-file docs\Release-README.txt release\SimpleZip-Setup-YYYYMMDDNN.exe release\SimpleZip-YYYYMMDDNN-win64.zip release\SHA256SUMS.txt
   4. Gitee 发布：设置 GITEE_TOKEN（进程或用户级环境变量，需要 projects 权限，不落盘、不打印）后运行脚本，
      自动调用 Gitee OpenAPI 创建 Release 并 attach_files 上传三个资产；未设置 token 时打印 Gitee 手动创建 Release
      与上传资产步骤（仓库 https://gitee.com/id0911/SimpleZip/releases）。

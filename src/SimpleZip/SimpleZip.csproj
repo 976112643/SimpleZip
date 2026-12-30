@@ -13,6 +13,8 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <!-- InformationalVersion 保持纯用户可见版本 YYYYMMDDNN，不追加 +git 提交哈希 -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>简单压缩</Product>
     <Company>SimpleZip</Company>
     <Description>简单压缩 SimpleZip</Description>
@@ -20,8 +22,8 @@
   <Import Project="Version.props" />
   <PropertyGroup>
     <Version>$(SimpleZipVersion)</Version>
-    <FileVersion>$(SimpleZipVersion)</FileVersion>
-    <AssemblyVersion>$(SimpleZipVersion)</AssemblyVersion>
+    <FileVersion>$(SimpleZipFileVersion)</FileVersion>
+    <AssemblyVersion>$(SimpleZipFileVersion)</AssemblyVersion>
     <InformationalVersion>$(SimpleZipVersion)</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>

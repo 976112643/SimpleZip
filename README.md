@@ -2,7 +2,7 @@
 
 面向 Windows 10/11 x64 的压缩软件，采用 WPF（.NET Framework 4.6.2）原生界面，内置 7-Zip 26.06 引擎，并提供原生资源管理器右键菜单与 Win11 现代菜单。界面为 Windows 11 Fluent 2 风格、冷青强调色，默认简体中文，支持浅色 / 深色 / 跟随系统主题与玻璃（亚克力 / Mica）窗口材质。
 
-> 当前构建版本：`2026.12.30.6`（由 `release\version-state.json` 生成，格式为 `YYYY.MM.DD.N`；安装器与便携包文件名随版本变化）。
+> 当前构建版本：`2026123006`（由 `release\version-state.json` 生成，格式为 `YYYYMMDDNN`：10 位数字、当日序号两位补零，如 `2026123006`；安装器与便携包文件名随版本变化）。
 
 ## 预览
 
@@ -25,9 +25,11 @@
 
 每个 Release 包含：
 
-- `SimpleZip-Setup-YYYY.MM.DD.N.exe`：安装器（Inno Setup）
-- `SimpleZip-YYYY.MM.DD.N-win64.zip`：便携版压缩包（解压即用）
+- `SimpleZip-Setup-YYYYMMDDNN.exe`：安装器（Inno Setup），如 `SimpleZip-Setup-2026123006.exe`
+- `SimpleZip-YYYYMMDDNN-win64.zip`：便携版压缩包（解压即用），如 `SimpleZip-2026123006-win64.zip`
 - `SHA256SUMS.txt`：产物与安装目录文件的 SHA-256 校验值
+
+版本号格式为 `YYYYMMDDNN`（10 位数字，当日序号两位补零，例如 `2026123006`）；Git tag 为 `v2026123006`。程序集 `FileVersion`/`AssemblyVersion`、安装器 `VersionInfoVersion` 与稀疏 MSIX `Identity Version` 等必须四段数字的位置由构建脚本自动派生为 `YYYY.MM.DD.N`（如 `2026.12.30.6`）。
 
 ## 系统要求
 
@@ -40,7 +42,7 @@
 
 ### 安装
 
-运行 `SimpleZip-Setup-YYYY.MM.DD.N.exe`，确认 UAC 后自动安装到 `C:\Program Files\SimpleZip`，流程为极简的 UAC → 进度 → 完成：
+运行 `SimpleZip-Setup-YYYYMMDDNN.exe`，确认 UAC 后自动安装到 `C:\Program Files\SimpleZip`，流程为极简的 UAC → 进度 → 完成：
 
 - 写入 24 个压缩包扩展名关联与 `7-zip.dll` 原生 Shell 扩展（HKLM 64 位），并清理 `HKCU\Software\Classes` 下旧的同名覆盖注册；
 - 仅在 Win11 注册现代右键菜单：导入 `SimpleZipSparse.cer` 自签名证书信任并注册 `SimpleZipSparse.msix`（`AllowExternalContent` 指向安装目录）；Win10 跳过注册并清理历史残留；
@@ -48,7 +50,7 @@
 - 现代菜单注册与 NGen 预编译在后台异步执行，不阻塞安装完成页；安装日志中的 `Timing:` 记录各步骤耗时；
 - 写入默认主题（`HKCU\Software\SimpleZip\Theme = light`，已有设置不覆盖），创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）。
 
-也可以使用便携版 `SimpleZip-YYYY.MM.DD.N-win64.zip`：解压后运行 `SimpleZip.exe`；如需文件关联与右键菜单，以管理员身份执行一次：
+也可以使用便携版 `SimpleZip-YYYYMMDDNN-win64.zip`：解压后运行 `SimpleZip.exe`；如需文件关联与右键菜单，以管理员身份执行一次：
 
 ```powershell
 SimpleZip.exe --register-assoc
@@ -107,7 +109,7 @@ SimpleZip.exe --register-assoc
 程序**不会在启动时自动检查**；只有进入“设置 → 检查更新”或点击“帮助 → 检查更新...”时才会在后台请求，关闭设置窗口会取消请求并清理未完成下载的 `.part` 文件。
 
 - **双更新源**：Gitee `id0911/SimpleZip` 与 GitHub `976112643/SimpleZip` 的 latest release API（HTTPS，TLS 1.2，带 `User-Agent: SimpleZip/<当前版本>`）；
-- **版本规则**：`YYYY.MM.DD.N` 四段数字比较（兼容 `v` 前缀与旧 `YYYYMMDD-N`，忽略旧 `26.06`）；仅当远端版本严格大于当前版本才提示更新；同版本优先选择带安装包直链的候选；
+- **版本规则**：`YYYYMMDDNN`（10 位数字，如 `2026123006`）解析为 `(year, month, day, seq)` 四元组比较，兼容带 `v` 前缀以及旧格式 `YYYY.MM.DD.N`、`YYYYMMDD-N`，忽略旧 `26.06`；仅当远端版本严格大于当前版本才提示更新；同版本优先选择带安装包直链的候选；
 - **资产筛选**：仅识别 `SimpleZip-Setup-*.exe` 与 `SHA256SUMS.txt`，忽略便携 zip；下载地址必须为 https 且主机命中 GitHub/Gitee 资源白名单；
 - **下载与校验**：保存到 `%TEMP%\SimpleZip-Update\`，先写入 `.part` 再重命名，取消或失败自动清理；若存在 `SHA256SUMS.txt` 则校验 Setup 的 SHA256，不匹配会删除安装包并报错；无校验文件时明确提示未校验，但仍可由用户确认后安装；有文件体积下限保护；
 - **界面状态**：尚未检查、检查中/取消、已是最新、发现新版本（来源、发行说明摘要、从 GitHub / Gitee 下载、打开发行版页、重新检查）、下载进度/取消、下载完成（校验结果、安装更新、打开所在文件夹、打开发行版页）、暂无发行版、错误重试；
@@ -149,15 +151,15 @@ pwsh -File scripts\build.ps1 -NoInstaller # 不编译安装器
 pwsh -File scripts\build.ps1 -SkipBuild   # 使用已有 Release 输出重新打包
 ```
 
-版本号由 `release\version-state.json` 按“日期 + 当日版数”自动递增（同日 +1，跨日重置为 1），并同步写入：
+版本号由 `release\version-state.json` 按 `YYYYMMDDNN` 自动递增（`yyyyMMdd` + 当日序号两位补零；同日 +1，次日重置为 01；例如 `2026123006` 之后同日为 `2026123007`，次日为 `2026123101`），并同步写入：
 
-- `src\SimpleZip\Version.props`（WPF `FileVersion` / `AssemblyVersion` 等）
-- `install\version.iss`（Inno Setup 版本号与输出文件名）
-- `install\sparse\AppxManifest.xml`（稀疏 MSIX `Identity Version`）
-- `docs\Release-README.txt`（由 `docs\Release-README.template.txt` 渲染）
+- `src\SimpleZip\Version.props`：`SimpleZipVersion` 为用户可见 10 位版本（`Version` / `InformationalVersion`），`SimpleZipFileVersion` 为派生四段版本 `YYYY.MM.DD.N`（`FileVersion` / `AssemblyVersion`）
+- `install\version.iss`：`MyAppVersion` 为 10 位版本（安装器 `AppVersion` / `ProductVersion` 与输出文件名），`MyAppFileVersion` 为四段版本（`VersionInfoVersion`）
+- `install\sparse\AppxManifest.xml`：稀疏 MSIX `Identity Version` 使用派生四段版本 `YYYY.MM.DD.N`
+- `docs\Release-README.txt`：由 `docs\Release-README.template.txt` 渲染，显示 10 位版本
 - `release\SHA256SUMS.txt`
 
-`release\` 中历史版本产物会保留，不会被构建脚本删除。
+历史 `version-state` 记录与 `release\` 中历史版本产物会保留，不会被构建脚本删除；从旧格式 `YYYY.MM.DD.N` 迁移到 `YYYYMMDDNN` 时沿用同一当日序号，不会跳号。
 
 ### 发布 Release
 
@@ -165,11 +167,11 @@ pwsh -File scripts\build.ps1 -SkipBuild   # 使用已有 Release 输出重新打
 # 查看将执行的步骤（不创建 tag、不联网）
 pwsh -File scripts\publish-release.ps1 -DryRun
 
-# 创建/校验本地 tag vYYYY.MM.DD.N，并发布 Gitee / GitHub Release
+# 创建/校验本地 tag vYYYYMMDDNN（如 v2026123006），并发布 Gitee / GitHub Release
 pwsh -File scripts\publish-release.ps1
 ```
 
-常用参数：`-SkipGitHub`、`-SkipGitee`、`-SkipTag`、`-SkipPushTag`、`-Version YYYY.MM.DD.N`。
+常用参数：`-SkipGitHub`、`-SkipGitee`、`-SkipTag`、`-SkipPushTag`、`-Version YYYYMMDDNN`。
 
 凭据仅从环境读取，不落盘、不打印：
 

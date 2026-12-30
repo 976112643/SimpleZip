@@ -18,11 +18,8 @@ namespace SimpleZip
         {
             try
             {
-                var asm = typeof(AboutPanel).Assembly;
-                var fvi = FileVersionInfo.GetVersionInfo(asm.Location);
-                if (!string.IsNullOrWhiteSpace(fvi.FileVersion)) return fvi.FileVersion.Trim();
-                var ver = asm.GetName().Version;
-                if (ver != null) return ver.ToString();
+                // 用户可见版本统一取 InformationalVersion（YYYYMMDDNN），不直接展示四段 FileVersion
+                return UpdateService.GetCurrentVersionString();
             }
             catch { }
             return "未知";

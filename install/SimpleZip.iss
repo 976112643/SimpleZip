@@ -39,10 +39,14 @@ SolidCompression=yes
 WizardStyle=modern
 ShowLanguageDialog=no
 SetupLogging=yes
-VersionInfoVersion={#MyAppVersion}
+; VersionInfoVersion / VersionInfoProductVersion 必须是四段数字；
+; 用户可见的 AppVersion / TextVersion / ProductTextVersion 使用 10 位 YYYYMMDDNN
+VersionInfoVersion={#MyAppFileVersion}
+VersionInfoTextVersion={#MyAppVersion}
 VersionInfoDescription=简单压缩 {#MyAppVersion} 安装程序
 VersionInfoProductName=简单压缩
-VersionInfoProductVersion={#MyAppVersion}
+VersionInfoProductVersion={#MyAppFileVersion}
+VersionInfoProductTextVersion={#MyAppVersion}
 ; 不使用 Restart Manager 占用提示页：复制前仅静默重启 Explorer 释放 7-zip.dll；
 ; SimpleZip.exe / SimpleZipModernMenu.dll 不强制结束用户进程，使用 restartreplace 兜底占用情况。
 CloseApplications=no

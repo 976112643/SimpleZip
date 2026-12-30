@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
-    <SimpleZipVersion>2026.12.30.6</SimpleZipVersion>
+    <SimpleZipVersion>2026123006</SimpleZipVersion>
+    <SimpleZipFileVersion>2026.12.30.6</SimpleZipFileVersion>
   </PropertyGroup>
 </Project>
