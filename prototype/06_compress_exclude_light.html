@@ -27,9 +27,11 @@
   .ex-rule-row .input .ph { color: var(--text-3); font-size: 12px; }
   .ex-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 248px; gap: 12px; }
   .ex-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; box-shadow: var(--shadow-card); }
-  .ex-card-head { padding: 11px 12px 8px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--text); }
-  .ex-card-head .cnt { font-size: 11.5px; font-weight: 400; color: var(--text-3); }
-  .ex-card-head .link { margin-left: auto; color: var(--accent); font-size: 12px; }
+  .ex-card-head { padding: 11px 12px 8px; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; }
+  .ex-card-head .cnt { font-size: 11.5px; font-weight: 400; color: var(--text-3); margin-left: 2px; white-space: nowrap; }
+  .ex-card-head .link { color: var(--accent); font-size: 12px; font-weight: 500; background: transparent; border: 0; padding: 2px 5px; border-radius: 4px; cursor: pointer; flex: none; line-height: 18px; }
+  .ex-card-head .link:hover { background: var(--selected); }
+  .ex-card-head .link.clear { margin-left: auto; }
   .ex-cols, .ex-row { display: grid; grid-template-columns: 28px 1fr 66px 74px 44px 28px; align-items: center; padding: 0 12px; column-gap: 6px; }
   .ex-cols { height: 24px; font-size: 10.5px; color: var(--text-3); border-bottom: 1px solid var(--border); }
   .ex-list { flex: 1; overflow: auto; }
@@ -102,8 +104,6 @@
           </div>
           <div class="ex-actions">
             <div class="btn ex-primary">＋ 添加排除项</div>
-            <div class="btn">导入</div>
-            <div class="btn">导出</div>
           </div>
         </div>
         <div class="ex-rule-row">
@@ -115,7 +115,7 @@
 
       <div class="ex-main">
         <div class="ex-card">
-          <div class="ex-card-head">排除列表 <span class="cnt">5 条规则</span><span class="link">清空</span></div>
+          <div class="ex-card-head">排除列表 <span class="cnt">5 条规则</span><button class="link">导入</button><button class="link">导出</button><button class="link clear">清空</button></div>
           <div class="ex-cols"><span></span><span>规则</span><span>类型</span><span>匹配范围</span><span style="text-align:center">启用</span><span></span></div>
           <div class="ex-list">
             <div class="ex-row">

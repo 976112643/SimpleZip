@@ -463,8 +463,6 @@
                                             <TextBlock Text="添加排除项" VerticalAlignment="Center" Foreground="{DynamicResource AccentOnBrush}" />
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="ImportExcludeButton" Style="{StaticResource BaseButton}" Content="导入" Height="36" MinWidth="64" Margin="8,0,0,0" Click="ImportExclude_Click" ToolTip="从 .szex 或 .json 文件导入排除规则" />
-                                    <Button x:Name="ExportExcludeButton" Style="{StaticResource BaseButton}" Content="导出" Height="36" MinWidth="64" Margin="6,0,0,0" Click="ExportExclude_Click" ToolTip="将当前排除规则与启用状态导出为 .szex / .json 文件" />
                                 </StackPanel>
                             </Grid>
                             <Grid Grid.Row="1" Margin="0,10,0,0">
@@ -498,13 +496,19 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
-                                    <Grid Grid.Row="0" Margin="12,10,12,6">
-                                        <StackPanel Orientation="Horizontal">
+                                    <Grid Grid.Row="0" Margin="12,8,12,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Path Data="M2,4 H12 M4,8 H10 M6,12 H8" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBlock x:Name="ExcludeListTitle" Text="排除列表" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="ExcludeCountText" Text="0 条规则" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            <TextBlock x:Name="ExcludeListTitle" Text="排除列表" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                                            <TextBlock x:Name="ExcludeCountText" Text="0 条规则" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="NoWrap" />
+                                            <Button x:Name="ImportExcludeButton" Style="{StaticResource LinkButton}" Content="导入" Foreground="{DynamicResource AccentBrush}" Click="ImportExclude_Click" Padding="5,2" Margin="5,0,0,0" VerticalAlignment="Center" ToolTip="从 .szex 或 .json 文件导入排除规则" />
+                                            <Button x:Name="ExportExcludeButton" Style="{StaticResource LinkButton}" Content="导出" Foreground="{DynamicResource AccentBrush}" Click="ExportExclude_Click" Padding="5,2" Margin="1,0,0,0" VerticalAlignment="Center" ToolTip="将当前排除规则与启用状态导出为 .szex / .json 文件" />
                                         </StackPanel>
-                                        <Button HorizontalAlignment="Right" Style="{StaticResource LinkButton}" Content="清空" Foreground="{DynamicResource AccentBrush}" Click="ClearRules_Click" Padding="6,2" />
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource LinkButton}" Content="清空" Foreground="{DynamicResource AccentBrush}" Click="ClearRules_Click" Padding="6,2" Margin="8,0,0,0" />
                                     </Grid>
                                     <Grid Grid.Row="1" Margin="12,0,12,0" Height="24">
                                         <Grid.ColumnDefinitions>
