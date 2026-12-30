@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="解压到指定文件夹" Width="690" Height="536" WindowStartupLocation="CenterOwner"
-        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" AllowsTransparency="False" Background="Transparent"
+        WindowStyle="SingleBorderWindow" ResizeMode="NoResize" ShowInTaskbar="False" AllowsTransparency="False" Background="Transparent"
         FontFamily="{StaticResource AppFont}" Foreground="{DynamicResource TextBrush}"
         MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" Loaded="Window_Loaded">
-    <Border x:Name="RootBorder" CornerRadius="10" BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="1" Background="{DynamicResource WindowBgBrush}">
+    <Border x:Name="RootBorder" CornerRadius="0" BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="0,1,0,0" Background="{DynamicResource WindowBgBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="36" />

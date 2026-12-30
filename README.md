@@ -72,13 +72,14 @@
   保留当前与最近 2 份备份；记录启动环境、Shell 共享内存与事件交接、确认框触发原因与选择、
   7-Zip 参数/退出码/进度、异常完整堆栈与全局未处理异常；密码参数自动脱敏；多进程并发安全写入。
 - 弹窗统一通过安全入口显示：命令行/Shell 无主窗口路径与错误处理路径均不会因 owner 为空抛出异常。
-- 玻璃材质：主窗口、压缩/解压对话框、进度窗口、设置窗口与确认框统一采用非分层窗口（关闭 `AllowsTransparency`）
-  配合 `WindowChrome` 与 DWM 原生阴影，避免 WPF 退化为软件渲染；Windows 10 19045 使用
-  `SetWindowCompositionAttribute` + `ACCENT_ENABLE_ACRYLICBLURBEHIND`（`GlassFrameThickness=0`），
-  Windows 11 22H2+ 使用系统 `DWMWA_SYSTEMBACKDROP_TYPE`（主窗口 Mica、对话框 Acrylic）并启用圆角；
-  拖动/缩放窗口期间临时切为不透明纯色并暂停模糊，结束后恢复，保证跟手。浅色/深色分别使用云母白与烟熏石墨色调，
-  半透明面板下保持文字与控件对比度。系统不支持透明效果或用户在设置中选择“纯色”时自动降级为实色主题，
-  所有窗口仍保留系统原生阴影。
+- 玻璃材质：主窗口、压缩/解压对话框、进度窗口、设置窗口与确认框统一采用非分层窗口（关闭 `AllowsTransparency`）。
+  窗口保留原生 `WS_CAPTION | WS_THICKFRAME`，通过 `WM_NCCALCSIZE` 将客户区从原生 frame 内缩、`WM_NCHITTEST` 处理八方向缩放，
+  由 DWM 直接绘制 Win10/Win11 原生柔和阴影、可见边框与不可见缩放带；不使用 `WindowStyle=None`、`WindowChrome`、
+  自绘 `DropShadowEffect` 或圆角裁切，避免黑角与阴影丢失。Windows 10 19045 使用 `SetWindowCompositionAttribute` +
+  `ACCENT_ENABLE_ACRYLICBLURBEHIND`（保持原生 frame 不扩展），Windows 11 22H2+ 使用系统 `DWMWA_SYSTEMBACKDROP_TYPE`
+  （主窗口 Mica、对话框 Acrylic）与 `DWMWA_WINDOW_CORNER_PREFERENCE` 系统圆角；浅色/深色分别采用云母白与烟熏石墨色调。
+  拖动/缩放期间保持材质稳定、不切换纯色、不重复调用玻璃 API，由 DWM 合成移动窗口表面；系统不支持透明效果或用户在设置中
+  选择“纯色”时自动降级为实色主题，所有窗口仍保留系统原生阴影。
 - 24 个扩展名：`7z zip rar tar gz tgz bz2 tbz tbz2 xz txz cab iso wim lzh arj cpio deb rpm vhd vhdx dmg msi 001`。
 
 ## 界面配图
