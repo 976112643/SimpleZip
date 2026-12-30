@@ -25,6 +25,12 @@ function Write-SparseLog([string]$Level, [string]$Message) {
     try { [IO.File]::AppendAllText($LogPath, $line + "`r`n", $utf8) } catch { }
 }
 
+trap {
+    Write-SparseLog 'ERROR' ("Action=$Action 失败: " + $_.Exception.Message)
+    Write-Error $_.Exception.Message
+    exit 1
+}
+
 function Get-CertThumbprint([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { throw "未找到证书文件：$Path" }
     $c = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($Path)
