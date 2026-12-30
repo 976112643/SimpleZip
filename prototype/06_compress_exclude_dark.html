@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>简单压缩 — 添加到压缩文件 · 排除规则（深色）</title>
+<link rel="stylesheet" href="prototype-v2.css">
+</head>
+<body class="dialog-canvas theme-dark">
+<div class="dialog">
+  <div class="titlebar">
+    <img class="appicon" src="assets/style1.png" alt="">
+    <div class="title">添加到压缩文件</div>
+    <div class="caption-buttons">
+      <div class="cap-btn close"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.05"/></svg></div>
+    </div>
+  </div>
+
+  <div class="dialog-body">
+    <div class="compress-top">
+      <label class="field-label">压缩文件名</label>
+      <div class="path-row">
+        <div class="input">
+          <span class="value">E:\0Projects\c#_projects\simplezip\release\产品资料.zip</span>
+          <span class="grow"></span>
+          <svg viewBox="0 0 12 12" fill="none" style="width:12px;height:12px;color:var(--text-3)"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <button class="btn icon" title="浏览" style="display:inline-flex;align-items:center;justify-content:center;padding:0">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 4.2h10M3 8h10M3 11.8h6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab">常规</div>
+      <div class="tab active">排除 <span class="count" data-count="list">5</span></div>
+      <div class="tab-hint">
+        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="5.2"/><path d="M7 6.2v3.3M7 4.4v.2"/></svg>
+        排除规则仅作用于当前压缩任务
+      </div>
+    </div>
+
+    <div class="ex-intro">
+      <div>
+        <div class="h"><span class="dot"></span>排除文件与文件夹</div>
+        <div class="sub">在压缩时跳过指定的文件、文件夹或通配符规则，不写入压缩包</div>
+      </div>
+      <div class="right">
+        <span class="status-chip" id="statusChip">已启用</span>
+        <div class="switch-wrap">
+          <span>启用排除</span>
+          <div class="switch" id="excludeSwitch" role="switch" aria-checked="true"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ex-add">
+      <div class="ex-add-row">
+        <div class="input focus" id="ruleInputWrap">
+          <span class="ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2 4h12M4 8h8M6 12h4"/></svg></span>
+          <span class="value" id="ruleInputText">*.bak</span><span class="caret" id="ruleCaret"></span>
+          <span class="grow"></span>
+          <span style="font-size:10.5px;color:var(--text-3)">按 Enter 添加</span>
+        </div>
+        <button class="btn primary" id="addRuleBtn">
+          <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 2.6v8.8M2.6 7h8.8"/></svg>
+          添加
+        </button>
+        <button class="btn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 1.8h5.1l2.8 2.8v9.1c0 .3-.2.5-.5.5H4.2a.5.5 0 0 1-.5-.5V2.3c0-.3.2-.5.5-.5Z"/><path d="M9.2 1.9v2.9h2.8"/></svg>
+          选择文件…
+        </button>
+        <button class="btn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3.4l1.5 1.5h5.3c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4Z"/><path d="M8 7v3.6M8 7l-1.5 1.5M8 7l1.5 1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--accent)"/></svg>
+          选择文件夹…
+        </button>
+      </div>
+      <div class="ex-helper">
+        支持通配符 <code>*</code>（任意字符）和 <code>?</code>（单个字符）；文件夹规则会递归排除其全部内容。
+      </div>
+    </div>
+
+    <div class="ex-main">
+      <div class="card ex-list-card">
+        <div class="ex-list-head">
+          <div class="t">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M4 8h8M6 12h4"/></svg>
+            排除列表
+          </div>
+          <span class="n" id="ruleCountText">5 条规则</span>
+          <span class="clear" id="clearRules">清空</span>
+        </div>
+        <div class="ex-colhead">
+          <div>规则</div><div>类型</div><div>匹配范围</div><div></div>
+        </div>
+        <div id="ruleRows">
+          <div class="ex-row selected" data-kind="folder">
+            <div class="rule">
+              <span class="ico folder"><svg viewBox="0 0 14 14" fill="currentColor"><path d="M1.6 3.7c0-.55.45-1 1-1h3.1l1.3 1.35h5.8c.55 0 1 .45 1 1v6.25c0 .55-.45 1-1 1H2.6c-.55 0-1-.45-1-1V3.7Z"/></svg></span>
+              <span class="txt">node_modules</span>
+            </div>
+            <div><span class="type-pill folder">文件夹</span></div>
+            <div class="scope">任意层级</div>
+            <div class="row-del" title="删除规则"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6.2 4.4V3h3.6v1.4M4.3 4.4l.6 8.2c0 .5.4.9.9.9h4.4c.5 0 .9-.4.9-.9l.6-8.2M6.6 7v3.8M9.4 7v3.8"/></svg></div>
+          </div>
+          <div class="ex-row" data-kind="wild">
+            <div class="rule">
+              <span class="ico wild">*</span>
+              <span class="txt">*.tmp</span>
+            </div>
+            <div><span class="type-pill wild">通配符</span></div>
+            <div class="scope">文件名</div>
+            <div class="row-del" title="删除规则"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6.2 4.4V3h3.6v1.4M4.3 4.4l.6 8.2c0 .5.4.9.9.9h4.4c.5 0 .9-.4.9-.9l.6-8.2M6.6 7v3.8M9.4 7v3.8"/></svg></div>
+          </div>
+          <div class="ex-row" data-kind="wild">
+            <div class="rule">
+              <span class="ico wild">*</span>
+              <span class="txt">日志\*.log</span>
+            </div>
+            <div><span class="type-pill wild">通配符</span></div>
+            <div class="scope">相对路径</div>
+            <div class="row-del" title="删除规则"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6.2 4.4V3h3.6v1.4M4.3 4.4l.6 8.2c0 .5.4.9.9.9h4.4c.5 0 .9-.4.9-.9l.6-8.2M6.6 7v3.8M9.4 7v3.8"/></svg></div>
+          </div>
+          <div class="ex-row" data-kind="folder">
+            <div class="rule">
+              <span class="ico folder"><svg viewBox="0 0 14 14" fill="currentColor"><path d="M1.6 3.7c0-.55.45-1 1-1h3.1l1.3 1.35h5.8c.55 0 1 .45 1 1v6.25c0 .55-.45 1-1 1H2.6c-.55 0-1-.45-1-1V3.7Z"/></svg></span>
+              <span class="txt">文档\草稿</span>
+            </div>
+            <div><span class="type-pill folder">文件夹</span></div>
+            <div class="scope">指定路径</div>
+            <div class="row-del" title="删除规则"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6.2 4.4V3h3.6v1.4M4.3 4.4l.6 8.2c0 .5.4.9.9.9h4.4c.5 0 .9-.4.9-.9l.6-8.2M6.6 7v3.8M9.4 7v3.8"/></svg></div>
+          </div>
+          <div class="ex-row" data-kind="file">
+            <div class="rule">
+              <span class="ico file"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 1.6h4.5l2.7 2.7v8.1H3.4z"/><path d="M7.8 1.7v2.7h2.7"/></svg></span>
+              <span class="txt">Thumbs.db</span>
+            </div>
+            <div><span class="type-pill file">文件名</span></div>
+            <div class="scope">任意层级</div>
+            <div class="row-del" title="删除规则"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6.2 4.4V3h3.6v1.4M4.3 4.4l.6 8.2c0 .5.4.9.9.9h4.4c.5 0 .9-.4.9-.9l.6-8.2M6.6 7v3.8M9.4 7v3.8"/></svg></div>
+          </div>
+        </div>
+        <div class="ex-drag">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2v7.6M8 2.2L5.4 4.8M8 2.2l2.6 2.6M2.8 9.4v2.6c0 .7.5 1.2 1.2 1.2h8c.7 0 1.2-.5 1.2-1.2V9.4"/></svg>
+          也可以把文件或文件夹直接拖到这里添加排除项
+        </div>
+        <div class="ex-list-foot">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.6M8 5.1v.2"/></svg>
+          <span>已排除 <b id="summaryCount">5</b> 条规则，预计跳过 <b>126</b> 个文件（<b>18.4 MB</b>）</span>
+          <span class="link">预览匹配结果
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l6-6M5 3h4v4"/></svg>
+          </span>
+        </div>
+      </div>
+
+      <div class="ex-side">
+        <div class="card preview-card">
+          <div class="preview-head">
+            <div class="t">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 8s2.3-4.2 6.4-4.2S14.4 8 14.4 8s-2.3 4.2-6.4 4.2S1.6 8 1.6 8Z"/><circle cx="8" cy="8" r="1.8"/></svg>
+              匹配预览
+            </div>
+            <span class="num">126 个文件</span>
+          </div>
+          <div class="preview-sub">以下内容会被跳过，不会写入压缩包</div>
+          <div class="preview-list">
+            <div class="pv-row excluded">
+              <span class="ico folder"><svg viewBox="0 0 14 14" fill="currentColor"><path d="M1.6 3.7c0-.55.45-1 1-1h3.1l1.3 1.35h5.8c.55 0 1 .45 1 1v6.25c0 .55-.45 1-1 1H2.6c-.55 0-1-.45-1-1V3.7Z"/></svg></span>
+              <span class="p"><b>node_modules\</b>…</span>
+              <span class="sz">108 项</span>
+              <span class="state">已排除</span>
+            </div>
+            <div class="pv-row excluded">
+              <span class="ico"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 1.6h4.5l2.7 2.7v8.1H3.4z"/><path d="M7.8 1.7v2.7h2.7"/></svg></span>
+              <span class="p"><b>缓存\app.tmp</b></span>
+              <span class="sz">12.4 MB</span>
+              <span class="state">已排除</span>
+            </div>
+            <div class="pv-row excluded">
+              <span class="ico"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 1.6h4.5l2.7 2.7v8.1H3.4z"/><path d="M7.8 1.7v2.7h2.7"/></svg></span>
+              <span class="p"><b>日志\2026-12-29.log</b></span>
+              <span class="sz">1.8 MB</span>
+              <span class="state">已排除</span>
+            </div>
+            <div class="pv-row excluded">
+              <span class="ico"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 1.6h4.5l2.7 2.7v8.1H3.4z"/><path d="M7.8 1.7v2.7h2.7"/></svg></span>
+              <span class="p"><b>文档\草稿\方案-v1</b>.docx</span>
+              <span class="sz">2.1 MB</span>
+              <span class="state">已排除</span>
+            </div>
+          </div>
+          <div class="preview-foot">
+            <span>另有 <b>122</b> 个文件被规则匹配</span>
+            <span style="margin-left:auto">展开全部 ▾</span>
+          </div>
+        </div>
+
+        <div class="card quick-card">
+          <div class="quick-title">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 1.8L3 9.2h4.1L7.2 14 13 6.6H8.8l-.3-4.8Z"/></svg>
+            常用规则
+          </div>
+          <div class="quick-desc">点击即可加入排除列表</div>
+          <div class="chips">
+            <span class="chip" data-add="*.tmp"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 1.5v7M1.5 5h7"/></svg>*.tmp</span>
+            <span class="chip" data-add="*.bak"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 1.5v7M1.5 5h7"/></svg>*.bak</span>
+            <span class="chip" data-add="Thumbs.db"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 1.5v7M1.5 5h7"/></svg>Thumbs.db</span>
+            <span class="chip" data-add=".DS_Store"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 1.5v7M1.5 5h7"/></svg>.DS_Store</span>
+            <span class="chip" data-add="node_modules"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 1.5v7M1.5 5h7"/></svg>node_modules</span>
+            <span class="chip" data-add="日志\"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 1.5v7M1.5 5h7"/></svg>日志\</span>
+          </div>
+          <div class="quick-note">
+            规则按压缩根目录的<b>相对路径</b>匹配；以 <b>\</b> 结尾或以文件夹添加的规则，会排除该文件夹下的全部内容。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dlg-footer">
+    <div class="btn ghost">帮助</div>
+    <div class="btn">选项...</div>
+    <span class="footer-note">当前：<b>ZIP</b> · 标准压缩 · Deflate</span>
+    <div class="grow"></div>
+    <div class="btn">取消</div>
+    <div class="btn primary">确定</div>
+  </div>
+</div>
+
+<script>
+  // Lightweight interaction demo for the HTML prototype: add / delete / clear / enable switch / quick chips.
+  (function () {
+    const rows = document.getElementById('ruleRows');
+    const inputWrap = document.getElementById('ruleInputWrap');
+    const inputText = document.getElementById('ruleInputText');
+    const caret = document.getElementById('ruleCaret');
+    const addBtn = document.getElementById('addRuleBtn');
+    const countEls = document.querySelectorAll('[data-count="list"]');
+    const countText = document.getElementById('ruleCountText');
+    const summaryCount = document.getElementById('summaryCount');
+    const statusChip = document.getElementById('statusChip');
+    const sw = document.getElementById('excludeSwitch');
+
+    function refresh() {
+      const n = rows.querySelectorAll('.ex-row').length;
+      countEls.forEach(el => el.textContent = n);
+      countText.textContent = n + ' 条规则';
+      summaryCount.textContent = n;
+    }
+    function rowHtml(rule) {
+      const isFolder = rule.endsWith('\\') || (!rule.includes('.') && !rule.includes('*'));
+      const kind = rule.includes('*') || rule.includes('?') ? 'wild' : (isFolder ? 'folder' : 'file');
+      const label = kind === 'wild' ? '通配符' : (kind === 'folder' ? '文件夹' : '文件名');
+      const scope = rule.includes('\\') && !rule.endsWith('\\') ? '相对路径' : (kind === 'wild' ? '文件名' : '任意层级');
+      const icon = kind === 'folder'
+        ? '<span class="ico folder"><svg viewBox="0 0 14 14" fill="currentColor"><path d="M1.6 3.7c0-.55.45-1 1-1h3.1l1.3 1.35h5.8c.55 0 1 .45 1 1v6.25c0 .55-.45 1-1 1H2.6c-.55 0-1-.45-1-1V3.7Z"/></svg></span>'
+        : (kind === 'wild' ? '<span class="ico wild">*</span>' : '<span class="ico file"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 1.6h4.5l2.7 2.7v8.1H3.4z"/><path d="M7.8 1.7v2.7h2.7"/></svg></span>');
+      const el = document.createElement('div');
+      el.className = 'ex-row';
+      el.dataset.kind = kind;
+      el.innerHTML = '<div class="rule">' + icon + '<span class="txt"></span></div>' +
+        '<div><span class="type-pill ' + kind + '">' + label + '</span></div>' +
+        '<div class="scope">' + scope + '</div>' +
+        '<div class="row-del" title="删除规则"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6.2 4.4V3h3.6v1.4M4.3 4.4l.6 8.2c0 .5.4.9.9.9h4.4c.5 0 .9-.4.9-.9l.6-8.2M6.6 7v3.8M9.4 7v3.8"/></svg></div>';
+      el.querySelector('.txt').textContent = rule;
+      return el;
+    }
+    function addRule(value) {
+      const rule = (value || '').trim();
+      if (!rule) return;
+      const existing = Array.from(rows.querySelectorAll('.txt')).some(el => el.textContent === rule);
+      if (existing) return;
+      rows.querySelectorAll('.ex-row.selected').forEach(el => el.classList.remove('selected'));
+      const el = rowHtml(rule);
+      el.classList.add('selected');
+      rows.appendChild(el);
+      inputText.textContent = '';
+      caret.style.display = 'inline-block';
+      refresh();
+    }
+    rows.addEventListener('click', e => {
+      const del = e.target.closest('.row-del');
+      if (del) { del.closest('.ex-row').remove(); refresh(); return; }
+      const row = e.target.closest('.ex-row');
+      if (row) {
+        rows.querySelectorAll('.ex-row.selected').forEach(el => el.classList.remove('selected'));
+        row.classList.add('selected');
+      }
+    });
+    addBtn.addEventListener('click', () => addRule(inputText.textContent));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') addRule(inputText.textContent);
+      if (e.key === 'Backspace') {
+        inputText.textContent = inputText.textContent.slice(0, -1);
+        caret.style.display = inputText.textContent ? 'inline-block' : 'none';
+      } else if (e.key.length === 1 && e.key !== 'Enter' && !e.ctrlKey && !e.metaKey) {
+        inputText.textContent += e.key; caret.style.display = 'inline-block';
+      }
+    });
+    inputWrap.addEventListener('click', () => { caret.style.display = 'inline-block'; });
+    document.getElementById('clearRules').addEventListener('click', () => { rows.innerHTML = ''; refresh(); });
+    document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => addRule(chip.dataset.add)));
+    sw.addEventListener('click', () => {
+      const on = !sw.classList.contains('off');
+      sw.classList.toggle('off', on);
+      sw.setAttribute('aria-checked', String(!on));
+      statusChip.textContent = on ? '已停用' : '已启用';
+    });
+  })();
+</script>
+</body>
+</html>

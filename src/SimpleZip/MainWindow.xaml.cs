@@ -54,37 +54,14 @@ namespace SimpleZip
         private int _loadVersion;
         private string _pendingSelectPath;
 
-        [DllImport("dwmapi.dll")]
-        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
         public MainWindow(string initialTarget = null)
         {
             InitializeComponent();
             _initialTarget = initialTarget;
-            SourceInitialized += (s, e) => ApplyWindowChrome();
+            WindowGlass.Attach(this, RootBorder, 10);
         }
 
         private readonly string _initialTarget;
-
-        private void ApplyWindowChrome()
-        {
-            try
-            {
-                IntPtr hwnd = new WindowInteropHelper(this).Handle;
-                if (hwnd == IntPtr.Zero) return;
-                // Win11：圆角；Win10 自动忽略
-                var os = Environment.OSVersion.Version;
-                if (os.Major >= 10 && os.Build >= 22000)
-                {
-                    int corner = 2; // DWMWCP_ROUND
-                    DwmSetWindowAttribute(hwnd, 33, ref corner, sizeof(int));
-                }
-                int dark = ThemeManager.IsDark ? 1 : 0;
-                DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
-                DwmSetWindowAttribute(hwnd, 19, ref dark, sizeof(int));
-            }
-            catch { }
-        }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
@@ -996,7 +973,7 @@ namespace SimpleZip
         {
             ThemeManager.Apply(Settings.Theme);
             UpdateMenuChecks();
-            ApplyWindowChrome();
+            WindowGlass.Refresh(this);
             RefreshList();
         }
 
@@ -1006,7 +983,7 @@ namespace SimpleZip
             Settings.Theme = theme;
             ThemeManager.Apply(Settings.Theme);
             UpdateMenuChecks();
-            ApplyWindowChrome();
+            WindowGlass.Refresh(this);
         }
 
         private void UpdateMenuChecks()
@@ -1042,8 +1019,7 @@ namespace SimpleZip
         private void Window_StateChanged(object sender, EventArgs e)
         {
             if (RootBorder == null) return;
-            if (WindowState == WindowState.Maximized) RootBorder.Margin = new Thickness(7);
-            else RootBorder.Margin = new Thickness(0);
+            RootBorder.Margin = new Thickness(0);
             UpdateMaximizeIcon();
         }
 
@@ -1051,7 +1027,7 @@ namespace SimpleZip
         {
             if (MaxIcon == null) return;
             MaxIcon.Data = Geometry.Parse(WindowState == WindowState.Maximized
-                ? "M0.5,2.5 H8 V10 H0.5 Z M2.5,2.5 V0.5 H10 V8 H8"
+                ? "M0.5,3.5 H6.5 V9.5 H0.5 Z M3.5,3.5 V0.5 H9.5 V6.5 H6.5"
                 : "M0.5,0.5 H9.5 V9.5 H0.5 Z");
             MaxButton.ToolTip = WindowState == WindowState.Maximized ? "还原" : "最大化";
         }

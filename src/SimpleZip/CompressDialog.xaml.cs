@@ -2,16 +2,20 @@ using Microsoft.Win32;
 using SimpleZip.Services;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace SimpleZip
 {
     public partial class CompressDialog : Window
     {
         private readonly List<string> _inputs;
+        private readonly ObservableCollection<ExcludeRule> _excludeRules = new ObservableCollection<ExcludeRule>();
+        private bool _excludeEnabled = true;
         private bool _init;
         private bool _syncPwd;
         public CompressOptions ResultOptions { get; private set; }
@@ -19,6 +23,8 @@ namespace SimpleZip
         public CompressDialog(IEnumerable<string> inputs, string archivePath = null, string format = null)
         {
             InitializeComponent();
+            ExcludeList.ItemsSource = _excludeRules;
+            WindowGlass.Attach(this, RootBorder, 10);
             _inputs = (inputs ?? Enumerable.Empty<string>()).Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
             _init = true;
             int cpus = Environment.ProcessorCount;
@@ -57,6 +63,7 @@ namespace SimpleZip
                 DictionaryCombo.SelectedIndex = 0;
                 WordCombo.SelectedIndex = 0;
             }
+            RefreshExcludeUI();
             _init = true;
         }
 
@@ -344,6 +351,9 @@ namespace SimpleZip
             int th;
             if (!int.TryParse(threads, out th) || th < 1)
                 threads = Environment.ProcessorCount.ToString();
+            List<string> excludeItems = _excludeEnabled
+                ? ExcludeRule.BuildSevenZipPatterns(_excludeRules)
+                : new List<string>();
             ResultOptions = new CompressOptions
             {
                 ArchivePath = path,
@@ -351,7 +361,8 @@ namespace SimpleZip
                 Level = level,
                 UpdateMode = Tag(UpdateCombo) ?? "add",
                 Password = string.IsNullOrEmpty(pwd) ? null : pwd,
-                ExcludePatterns = ExcludeBox.Text.Trim(),
+                ExcludePatterns = null,
+                ExcludeItems = excludeItems,
                 ThreadCount = threads,
                 DictionarySize = fmt == "7z" ? dict : null,
                 WordSize = fmt == "7z" ? word : null,
@@ -370,7 +381,7 @@ namespace SimpleZip
                 "· 7Z 支持 LZMA2 与 AES-256 加密\n" +
                 "· ZIP 支持 Deflate 与 AES-256 加密\n" +
                 "· TAR、TAR.GZ、XZ、BZ2 为归档/单流压缩格式，不支持加密\n" +
-                "· 排除通配符使用分号分隔，例如 *.tmp;*.log",
+                "· 在“排除”页可以按文件名、通配符、相对路径或文件夹添加排除规则；文件夹规则会排除其全部内容",
                 "添加到压缩文件 - 帮助", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
@@ -382,9 +393,248 @@ namespace SimpleZip
             DictionaryCombo.SelectedIndex = 4;
             WordCombo.SelectedIndex = 1;
             ThreadBox.Text = Environment.ProcessorCount.ToString();
-            ExcludeBox.Text = "";
+            _excludeRules.Clear();
+            _excludeEnabled = true;
+            if (ExcludeEnabledToggle != null) ExcludeEnabledToggle.IsChecked = true;
+            if (ExcludeInputBox != null) ExcludeInputBox.Text = "";
             DeleteSourceCheck.IsChecked = false;
             UpdateFormatUI();
+            RefreshExcludeUI();
+        }
+
+        // ================= 排除规则 =================
+        private void Tab_Checked(object sender, RoutedEventArgs e)
+        {
+            if (PageGeneral == null || PageExclude == null) return;
+            bool exclude = ReferenceEquals(sender, TabExclude);
+            PageGeneral.Visibility = exclude ? Visibility.Collapsed : Visibility.Visible;
+            PageExclude.Visibility = exclude ? Visibility.Visible : Visibility.Collapsed;
+            if (TabHintText != null)
+                TabHintText.Text = exclude ? "排除规则仅作用于当前压缩任务" : "选择压缩格式、等级、更新方式与密码";
+        }
+
+        private void OpenExcludeTab_Click(object sender, RoutedEventArgs e)
+        {
+            if (TabExclude != null) TabExclude.IsChecked = true;
+            if (ExcludeInputBox != null) ExcludeInputBox.Focus();
+        }
+
+        private void ExcludeEnabledToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _excludeEnabled = ExcludeEnabledToggle.IsChecked == true;
+            RefreshExcludeUI();
+        }
+
+        private void ExcludeInputBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (ExcludePlaceholder != null)
+                ExcludePlaceholder.Visibility = string.IsNullOrEmpty(ExcludeInputBox.Text) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ExcludeInputBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                if (AddRuleFromInput(ExcludeInputBox.Text, false))
+                {
+                    ExcludeInputBox.Text = "";
+                }
+                e.Handled = true;
+            }
+        }
+
+        private void AddRuleButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (AddRuleFromInput(ExcludeInputBox.Text, false))
+                ExcludeInputBox.Text = "";
+            ExcludeInputBox.Focus();
+        }
+
+        private void QuickRule_Click(object sender, RoutedEventArgs e)
+        {
+            string text = (sender as Button)?.Tag as string;
+            bool folder = string.Equals(text, "node_modules", StringComparison.OrdinalIgnoreCase) ||
+                          (!string.IsNullOrEmpty(text) && text.EndsWith("\\", StringComparison.Ordinal));
+            AddRuleFromInput(text, folder);
+        }
+
+        private bool AddRuleFromInput(string raw, bool forceFolder)
+        {
+            bool added = false;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+            foreach (string part in raw.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                ExcludeRule rule = ExcludeRule.ParseInput(part, forceFolder);
+                if (rule != null && AddRule(rule)) added = true;
+            }
+            if (added) RefreshExcludeUI();
+            return added;
+        }
+
+        private bool AddRule(ExcludeRule rule)
+        {
+            if (rule == null || string.IsNullOrEmpty(rule.Pattern)) return false;
+            string key = rule.Kind + "|" + rule.Pattern;
+            if (_excludeRules.Any(r => string.Equals(r.Kind + "|" + r.Pattern, key, StringComparison.OrdinalIgnoreCase)))
+                return false;
+            _excludeRules.Add(rule);
+            return true;
+        }
+
+        private void RemoveRule_Click(object sender, RoutedEventArgs e)
+        {
+            var rule = (sender as Button)?.Tag as ExcludeRule;
+            if (rule != null) _excludeRules.Remove(rule);
+            RefreshExcludeUI();
+        }
+
+        private void ClearRules_Click(object sender, RoutedEventArgs e)
+        {
+            _excludeRules.Clear();
+            RefreshExcludeUI();
+        }
+
+        private string CompressionRoot
+        {
+            get { return SevenZip.GetCompressionRoot(_inputs); }
+        }
+
+        private string RelativePatternForPath(string path)
+        {
+            try
+            {
+                string full = Path.GetFullPath(path.Trim().Trim('"'));
+                string root = CompressionRoot;
+                if (!string.IsNullOrEmpty(root))
+                {
+                    string rootTrim = root.TrimEnd('\\');
+                    string prefix = rootTrim + "\\";
+                    if (full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        return full.Substring(prefix.Length);
+                    if (string.Equals(full.TrimEnd('\\'), rootTrim, StringComparison.OrdinalIgnoreCase))
+                        return Path.GetFileName(rootTrim);
+                }
+                string name = Path.GetFileName(full.TrimEnd('\\'));
+                return string.IsNullOrEmpty(name) ? "" : name;
+            }
+            catch { return ""; }
+        }
+
+        private void AddPathRule(string path, bool folder)
+        {
+            string rel = RelativePatternForPath(path);
+            if (string.IsNullOrEmpty(rel)) return;
+            ExcludeRule rule = ExcludeRule.ParseInput(rel, folder);
+            if (rule != null) AddRule(rule);
+        }
+
+        private string BrowseStartDirectory()
+        {
+            try
+            {
+                string root = CompressionRoot;
+                if (!string.IsNullOrEmpty(root) && Directory.Exists(root)) return root;
+                if (_inputs.Count > 0)
+                {
+                    string first = _inputs[0];
+                    string dir = Directory.Exists(first) ? first : Path.GetDirectoryName(first);
+                    if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) return dir;
+                }
+            }
+            catch { }
+            return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        }
+
+        private void BrowseExcludeFile_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "选择要排除的文件",
+                Multiselect = true,
+                InitialDirectory = BrowseStartDirectory(),
+                Filter = "所有文件 (*.*)|*.*"
+            };
+            if (dlg.ShowDialog(this) == true)
+            {
+                bool changed = false;
+                foreach (string f in dlg.FileNames)
+                {
+                    string rel = RelativePatternForPath(f);
+                    if (string.IsNullOrEmpty(rel)) continue;
+                    ExcludeRule rule = ExcludeRule.ParseInput(rel, false);
+                    if (rule != null && AddRule(rule)) changed = true;
+                }
+                if (changed) RefreshExcludeUI();
+            }
+        }
+
+        private void BrowseExcludeFolder_Click(object sender, RoutedEventArgs e)
+        {
+            using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
+            {
+                dlg.Description = "选择要排除的文件夹";
+                dlg.ShowNewFolderButton = false;
+                dlg.SelectedPath = BrowseStartDirectory();
+                if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK && !string.IsNullOrEmpty(dlg.SelectedPath))
+                {
+                    AddPathRule(dlg.SelectedPath, true);
+                    RefreshExcludeUI();
+                }
+            }
+        }
+
+        private void ExcludeCard_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void ExcludeCard_Drop(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+            string[] paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths == null) return;
+            foreach (string p in paths)
+            {
+                try
+                {
+                    if (Directory.Exists(p)) AddPathRule(p, true);
+                    else if (File.Exists(p)) AddPathRule(p, false);
+                }
+                catch { }
+            }
+            RefreshExcludeUI();
+            e.Handled = true;
+        }
+
+        private void RefreshExcludeUI()
+        {
+            if (ExcludeList == null) return;
+            int n = _excludeRules.Count;
+            int folders = _excludeRules.Count(r => r.Kind == ExcludeRuleKind.Folder);
+            ExcludeTabCountText.Text = n.ToString();
+            ExcludeCountText.Text = n + " 条规则";
+            ExcludeEmptyHint.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ExcludeStatusChipText.Text = _excludeEnabled ? "已启用" : "已关闭";
+            ExcludeAddPanel.IsEnabled = _excludeEnabled;
+            ExcludeAddPanel.Opacity = _excludeEnabled ? 1.0 : 0.55;
+            ExcludeMainPanel.Opacity = _excludeEnabled ? 1.0 : 0.62;
+            ExcludeSummaryText.Text = "共 " + n + " 条规则" + (_excludeEnabled ? "" : "（已关闭，不生效）");
+            ExcludeGeometrySummaryText.Text = n == 0 ? "" : (folders + " 个文件夹 · " + (n - folders) + " 个文件/通配符");
+            if (GeneralExcludeText != null)
+            {
+                if (n == 0)
+                {
+                    GeneralExcludeText.Text = "未设置";
+                    GeneralExcludeText.ToolTip = null;
+                }
+                else
+                {
+                    GeneralExcludeText.Text = _excludeEnabled ? ("已启用 " + n + " 条规则") : ("已关闭 " + n + " 条规则");
+                    List<string> args = ExcludeRule.BuildSevenZipPatterns(_excludeRules);
+                    GeneralExcludeText.ToolTip = string.Join("  ", args.Select(a => "-x!" + a));
+                }
+            }
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e)

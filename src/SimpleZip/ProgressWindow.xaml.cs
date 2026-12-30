@@ -59,6 +59,7 @@ namespace SimpleZip
             Loaded += ProgressWindow_Loaded;
             Closing += ProgressWindow_Closing;
             Closed += (s, e) => _closed = true;
+            WindowGlass.Attach(this, RootBorder, 10);
         }
 
         private void ProgressWindow_Loaded(object sender, RoutedEventArgs e)

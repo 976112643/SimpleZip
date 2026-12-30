@@ -16,6 +16,7 @@ namespace SimpleZip
             MessageText.Text = message ?? "";
             OkButton.Content = string.IsNullOrEmpty(confirmText) ? "继续" : confirmText;
             CancelButton.Content = string.IsNullOrEmpty(cancelText) ? "取消" : cancelText;
+            WindowGlass.Attach(this, RootBorder, 10);
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)

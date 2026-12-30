@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>简单压缩 — 玻璃效果视觉稿（深色）</title>
+<link rel="stylesheet" href="prototype-v2.css">
+</head>
+<body class="glass-canvas theme-dark">
+<div class="wallpaper">
+  <div class="sky"></div>
+  <div class="stars"></div>
+  <div class="wp-sun"></div>
+  <div class="cloud c1"></div>
+  <div class="cloud c2"></div>
+  <div class="cloud c3"></div>
+  <div class="cloud c4"></div>
+  <svg class="wp-mountains" viewBox="0 0 1600 640" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="mBackL" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#14374A"/><stop offset="1" stop-color="#0B2232"/>
+      </linearGradient>
+      <linearGradient id="mMidL" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0E2A3A"/><stop offset="1" stop-color="#081B28"/>
+      </linearGradient>
+      <linearGradient id="mFrontL" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0A2230"/><stop offset="1" stop-color="#05131D"/>
+      </linearGradient>
+    </defs>
+    <path d="M0 360 L160 262 L300 332 L470 190 L640 322 L810 228 L1010 340 L1180 208 L1360 312 L1600 190 L1600 640 L0 640 Z" fill="url(#mBackL)"/>
+    <path d="M0 448 L200 340 L390 424 L570 300 L760 412 L950 332 L1160 444 L1370 330 L1600 420 L1600 640 L0 640 Z" fill="url(#mMidL)"/>
+    <path d="M0 526 L260 432 L470 514 L700 452 L920 532 L1150 462 L1360 544 L1600 470 L1600 640 L0 640 Z" fill="url(#mFrontL)"/>
+  </svg>
+  <div class="wp-lake"></div>
+  <div class="wp-glow g1"></div>
+  <div class="wp-glow g2"></div>
+</div>
+<div class="wp-caption"><span class="swatch"></span>SimpleZip · 窗口玻璃效果 · 深色</div>
+<div class="wp-meta">Win11 Mica / Acrylic · Win10 Acrylic 模糊 · 不支持时自动降级纯色</div>
+
+<!-- ===== 主窗口 ===== -->
+<div class="glass-win gw-main">
+  <div class="g-titlebar">
+    <img class="appicon" src="assets/style1.png" alt="">
+    <div class="title">简单压缩 - E:\0Projects\c#_projects\simplezip\release</div>
+    <div class="g-caption">
+      <div class="g-cap"><svg viewBox="0 0 10 10"><path d="M.5 5h9" stroke="currentColor" stroke-width="1"/></svg></div>
+      <div class="g-cap"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg></div>
+      <div class="g-cap close"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1"/></svg></div>
+    </div>
+  </div>
+
+  <div class="g-menubar">
+    <div class="g-menu-item">文件<span class="mn">(F)</span></div>
+    <div class="g-menu-item">编辑<span class="mn">(E)</span></div>
+    <div class="g-menu-item hot">查看<span class="mn">(V)</span></div>
+    <div class="g-menu-item">收藏夹<span class="mn">(A)</span></div>
+    <div class="g-menu-item">工具<span class="mn">(T)</span></div>
+    <div class="g-menu-item">帮助<span class="mn">(H)</span></div>
+  </div>
+
+  <div class="g-toolbar">
+    <div class="g-tb hot">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 11.5h21v10.2a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V11.5Z" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M3.2 8.8c0-1.1.9-2 2-2h6.3l2.1 2.3h9.2c1.1 0 2 .9 2 2v.4H3.2V8.8Z" stroke="currentColor" stroke-width="1.7"/>
+        <circle cx="21.5" cy="7.2" r="5.2" fill="#4CC9E8" stroke="#FFFFFF" stroke-width="1.4"/>
+        <path d="M21.5 4.7v5M19 7.2h5" stroke="#FFFFFF" stroke-width="1.7"/>
+      </svg><span>添加</span>
+    </div>
+    <div class="g-tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.5h15v8.3a1.8 1.8 0 0 1-1.8 1.8H6.8A1.8 1.8 0 0 1 5 20.8v-8.3Z" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M4.6 9.7c0-1 .8-1.8 1.8-1.8h5.1l1.8 2h7.1c1 0 1.8.8 1.8 1.8v.8H4.6V9.7Z" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M21.5 19V6.8M21.5 6.8l-3.3 3.3M21.5 6.8l3.3 3.3" stroke="#4CC9E8" stroke-width="1.9"/>
+      </svg><span>解压到</span>
+    </div>
+    <div class="g-tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="14" cy="14" r="9.8" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M9.4 14.3l3.1 3.1 6.2-6.6" stroke="#4CC9E8" stroke-width="2.1"/>
+      </svg><span>测试</span>
+    </div>
+    <div class="g-tb-sep"></div>
+    <div class="g-tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8.5" y="4.5" width="13.5" height="16.5" rx="2.2" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M5.8 8.2h-.3A2 2 0 0 0 3.5 10.2v11.1a2 2 0 0 0 2 2h10.6a2 2 0 0 0 2-2v-.3" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M12 9.5h6.2M12 13.2h6.2M12 16.9h3.8" stroke="#4CC9E8" stroke-width="1.7"/>
+      </svg><span>复制</span>
+    </div>
+    <div class="g-tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 11.2c0-1 .8-1.8 1.8-1.8h5.4l1.8 2.1h9.2c1 0 1.8.8 1.8 1.8v8.2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-10.3Z" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M11 17.6h10.5M21.5 17.6l-3-3M21.5 17.6l-3 3" stroke="#4CC9E8" stroke-width="1.9"/>
+      </svg><span>移动</span>
+    </div>
+    <div class="g-tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.5 8.2h15M10.2 8.2V6.4c0-.9.7-1.6 1.6-1.6h4.4c.9 0 1.6.7 1.6 1.6v1.8" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M7.6 8.2l.9 13.1c.1 1 .9 1.7 1.9 1.7h7.2c1 0 1.8-.7 1.9-1.7l.9-13.1" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M11.8 12.2v6.8M16.2 12.2v6.8" stroke="#B5473C" stroke-width="1.7"/>
+      </svg><span>删除</span>
+    </div>
+    <div class="g-tb-sep"></div>
+    <div class="g-tb">
+      <svg viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="14" cy="14" r="9.8" stroke="currentColor" stroke-width="1.7"/>
+        <circle cx="14" cy="9.4" r="1.35" fill="#4CC9E8"/>
+        <path d="M14 13v6.2" stroke="#4CC9E8" stroke-width="2.1"/>
+      </svg><span>信息</span>
+    </div>
+  </div>
+
+  <div class="g-address">
+    <div class="g-nav"><svg viewBox="0 0 16 16" fill="none"><path d="M10.2 3.2L5.4 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="g-nav disabled"><svg viewBox="0 0 16 16" fill="none"><path d="M5.8 3.2L10.6 8l-4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="g-nav"><svg viewBox="0 0 16 16" fill="none"><path d="M8 12.8V3.8M8 3.8L4.2 7.6M8 3.8l3.8 3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="g-path">
+      <span class="p-ico"><svg viewBox="0 0 20 20" fill="none"><path d="M2.5 5.6c0-.8.6-1.4 1.4-1.4h4l1.7 1.8h6.5c.8 0 1.4.6 1.4 1.4v7.2c0 .8-.6 1.4-1.4 1.4H3.9c-.8 0-1.4-.6-1.4-1.4V5.6Z" fill="#F4C55E" stroke="#C99A2E" stroke-width="1.1"/></svg></span>
+      <span class="crumb">此电脑</span><span class="chev">›</span>
+      <span class="crumb">文档 (E:)</span><span class="chev">›</span>
+      <span class="crumb">0Projects</span><span class="chev">›</span>
+      <span class="crumb">c#_projects</span><span class="chev">›</span>
+      <span class="crumb strong">simplezip</span><span class="chev">›</span>
+      <span class="crumb">release</span>
+      <span class="grow"></span>
+      <svg viewBox="0 0 12 12" fill="none" style="width:11px;height:11px;color:var(--g-text-3)"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+
+  <div class="g-list-wrap">
+    <div class="g-list-card" style="position:relative">
+      <div class="g-list-head">
+        <div class="th">名称 <span class="sort"><svg viewBox="0 0 10 10"><path d="M5 1.5L8.5 6h-7L5 1.5Z" fill="currentColor"/></svg></span></div>
+        <div class="th num">大小</div><div class="th num">压缩后</div><div class="th">类型</div><div class="th">修改日期</div>
+      </div>
+      <div class="g-list-body">
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M2 4.8c0-.6.4-1 1-1h3l1.3 1.4h6c.6 0 1 .4 1 1v5.8c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1V4.8Z" fill="#F4C55E" stroke="#C99A2E" stroke-width="1"/></svg></span><span>文档</span></div><div class="cell num"></div><div class="cell num"></div><div class="cell type">文件夹</div><div class="cell date">2026/12/29 15:10</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M2 4.8c0-.6.4-1 1-1h3l1.3 1.4h6c.6 0 1 .4 1 1v5.8c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1V4.8Z" fill="#F4C55E" stroke="#C99A2E" stroke-width="1"/></svg></span><span>图片</span></div><div class="cell num"></div><div class="cell num"></div><div class="cell type">文件夹</div><div class="cell date">2026/12/29 15:08</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M2 4.8c0-.6.4-1 1-1h3l1.3 1.4h6c.6 0 1 .4 1 1v5.8c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1V4.8Z" fill="#F4C55E" stroke="#C99A2E" stroke-width="1"/></svg></span><span>日志</span></div><div class="cell num"></div><div class="cell num"></div><div class="cell type">文件夹</div><div class="cell date">2026/12/30 09:14</div></div>
+        <div class="g-row selected"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.8" fill="#FFFFFF" stroke="#C9A227" stroke-width="1"/><path d="M1.8 4.4h12.4" stroke="#C9A227"/><rect x="4" y="6.2" width="2.2" height="2" fill="#4CC9E8"/><rect x="7.4" y="6.2" width="2.2" height="2" fill="#D9534F"/><rect x="4" y="9.4" width="2.2" height="2" fill="#5CB85C"/><rect x="7.4" y="9.4" width="2.2" height="2" fill="#F0AD4E"/></svg></span><span>产品资料.zip</span></div><div class="cell num">12.4 MB</div><div class="cell num">4.6 MB</div><div class="cell type">ZIP 压缩文件</div><div class="cell date">2026/12/29 15:02</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><rect x="2" y="2.8" width="12" height="10.4" rx="1.8" fill="#EAF7F1" stroke="#8FA2AF" stroke-width="1"/><circle cx="5.4" cy="6" r="1.4" fill="#F2B84B"/><path d="M2.6 11.4l3.4-3.2 2.5 2.3 2.2-1.9 2.9 2.8" stroke="#4CC9E8" stroke-width="1.2" stroke-linejoin="round"/></svg></span><span>界面预览.png</span></div><div class="cell num">1.2 MB</div><div class="cell num">1.1 MB</div><div class="cell type">PNG 图像</div><div class="cell date">2026/12/29 14:56</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M3.6 1.8h6l2.8 2.8v9.6H3.6z" fill="#FDECEA" stroke="#C75A4E" stroke-width="1"/><path d="M9.4 1.9v2.8h2.8" stroke="#C75A4E" stroke-width="1"/><path d="M5.3 8.2h5.4M5.3 10.3h3.8" stroke="#C75A4E" stroke-width="1" stroke-linecap="round"/></svg></span><span>使用说明.pdf</span></div><div class="cell num">860 KB</div><div class="cell num">812 KB</div><div class="cell type">PDF 文档</div><div class="cell date">2026/12/28 18:32</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M3.6 1.8h6l2.8 2.8v9.6H3.6z" fill="#F1F5F8" stroke="#8796A3" stroke-width="1"/><path d="M9.4 1.9v2.8h2.8" stroke="#8796A3" stroke-width="1"/><path d="M5.4 9l1.6-2 1.4 1.6 1-1.2 1.2 1.6" stroke="#4CC9E8" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>配置.json</span></div><div class="cell num">4 KB</div><div class="cell num">1 KB</div><div class="cell type">JSON 文件</div><div class="cell date">2026/12/29 11:20</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M3.6 1.8h6l2.8 2.8v9.6H3.6z" fill="#F1F5F8" stroke="#8796A3" stroke-width="1"/><path d="M9.4 1.9v2.8h2.8" stroke="#8796A3" stroke-width="1"/><path d="M5.4 7.2h5.2M5.4 9.3h5.2M5.4 11.4h3.4" stroke="#7D8E9C" stroke-width="1" stroke-linecap="round"/></svg></span><span>更新记录.txt</span></div><div class="cell num">18 KB</div><div class="cell num">6 KB</div><div class="cell type">文本文档</div><div class="cell date">2026/12/29 10:05</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M3.6 1.8h6l2.8 2.8v9.6H3.6z" fill="#F1F5F8" stroke="#8796A3" stroke-width="1"/><path d="M9.4 1.9v2.8h2.8" stroke="#8796A3" stroke-width="1"/><path d="M5.5 9.5l3-3M6.4 6.4h2.2v2.2" stroke="#4CC9E8" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>打包脚本.ps1</span></div><div class="cell num">7 KB</div><div class="cell num">2 KB</div><div class="cell type">PowerShell 脚本</div><div class="cell date">2026/12/29 09:42</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M3.6 1.8h6l2.8 2.8v9.6H3.6z" fill="#F1F5F8" stroke="#8796A3" stroke-width="1"/><path d="M9.4 1.9v2.8h2.8" stroke="#8796A3" stroke-width="1"/><path d="M5.4 7.2h5.2M5.4 9.3h3.4" stroke="#7D8E9C" stroke-width="1" stroke-linecap="round"/></svg></span><span>界面说明.md</span></div><div class="cell num">24 KB</div><div class="cell num">8 KB</div><div class="cell type">Markdown 文件</div><div class="cell date">2026/12/29 16:12</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><rect x="2" y="2.8" width="12" height="10.4" rx="1.8" fill="#EAF7F1" stroke="#8FA2AF" stroke-width="1"/><circle cx="5.4" cy="6" r="1.4" fill="#F2B84B"/><path d="M2.6 11.4l3.4-3.2 2.5 2.3 2.2-1.9 2.9 2.8" stroke="#4CC9E8" stroke-width="1.2" stroke-linejoin="round"/></svg></span><span>主界面截图.png</span></div><div class="cell num">486 KB</div><div class="cell num">465 KB</div><div class="cell type">PNG 图像</div><div class="cell date">2026/12/29 16:08</div></div>
+        <div class="g-row"><div class="cell name"><span class="ico"><svg viewBox="0 0 16 16" fill="none"><path d="M3.6 1.8h6l2.8 2.8v9.6H3.6z" fill="#F1F5F8" stroke="#8796A3" stroke-width="1"/><path d="M9.4 1.9v2.8h2.8" stroke="#8796A3" stroke-width="1"/><path d="M5.5 9.5l3-3M6.4 6.4h2.2v2.2" stroke="#4CC9E8" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>License.txt</span></div><div class="cell num">18 KB</div><div class="cell num">6 KB</div><div class="cell type">文本文档</div><div class="cell date">2026/12/20 12:00</div></div>
+      </div>
+      <div class="g-scroll"></div>
+    </div>
+  </div>
+
+  <div class="g-statusbar">
+    <span class="sel-dot"></span><span>已选择 1 个项目</span><span>12.4 MB</span>
+    <span class="grow"></span>
+    <span class="meta">12 个项目</span><span>可用空间 42.6 GB</span>
+  </div>
+</div>
+
+<!-- ===== 设置窗口 ===== -->
+<div class="glass-win gw-settings">
+  <div class="g-titlebar">
+    <img class="appicon" src="assets/style1.png" alt="">
+    <div class="title">设置</div>
+    <div class="g-caption"><div class="g-cap close"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.05"/></svg></div></div>
+  </div>
+  <div class="g-settings-body">
+    <div class="g-nav-pane">
+      <div class="h">设置</div>
+      <div class="g-nav-item active"><span class="bar"></span>外观</div>
+      <div class="g-nav-item"><span class="bar"></span>压缩默认项</div>
+      <div class="g-nav-item"><span class="bar"></span>解压默认</div>
+      <div class="g-nav-item"><span class="bar"></span>文件关联与右键菜单</div>
+      <div class="g-nav-item"><span class="bar"></span>关于</div>
+    </div>
+    <div class="g-settings-content">
+      <div class="h1">外观</div>
+      <div class="sub">调整界面主题、窗口材质与显示效果，更改后立即生效。</div>
+
+      <div class="g-panel gs-card">
+        <div class="gs-row">
+          <div>
+            <div class="name">主题</div>
+            <div class="desc">选择浅色、深色，或跟随 Windows 应用模式。</div>
+          </div>
+          <div class="seg"><span>浅色</span><span class="on">深色</span><span>跟随系统</span></div>
+        </div>
+      </div>
+
+      <div class="g-panel gs-card">
+        <div class="gs-row" style="align-items:flex-start">
+          <div>
+            <div class="name">窗口材质</div>
+            <div class="desc">玻璃效果会模糊窗口后的桌面背景，保持文字清晰可读。</div>
+          </div>
+        </div>
+        <div class="mat-grid">
+          <div class="mat-tile selected">
+            <div class="mat-preview glass-bg">
+              <div class="mini-win"><div class="mini-bar"></div><div class="mini-lines"><i style="width:72%"></i><i style="width:54%"></i><i style="width:63%"></i></div></div>
+            </div>
+            <div class="mt-name">玻璃（亚克力）<span class="tick"><svg viewBox="0 0 10 10" fill="none"><path d="M1.6 5.2l2.2 2.2 4.6-4.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            <div class="mt-desc">透出桌面背景并模糊，冷青高光</div>
+          </div>
+          <div class="mat-tile">
+            <div class="mat-preview solid">
+              <div class="mini-win"><div class="mini-bar"></div><div class="mini-lines"><i style="width:72%"></i><i style="width:54%"></i><i style="width:63%"></i></div></div>
+            </div>
+            <div class="mt-name">纯色</div>
+            <div class="mt-desc">不透明云母底色，性能开销最低</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="gs-note">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4.4c0 3-2.1 5.1-5 6-2.9-.9-5-3-5-6V3.8l5-2Z"/><path d="M6.1 8l1.4 1.4 2.5-2.6"/></svg>
+        <div><b>系统兼容：</b>Windows 11 使用 Mica / Acrylic，Windows 10 19045 使用 Acrylic 模糊；系统不支持透明材质或关闭透明效果时，自动降级为纯色主题。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 压缩对话框 ===== -->
+<div class="glass-win gw-compress">
+  <div class="g-titlebar">
+    <img class="appicon" src="assets/style1.png" alt="">
+    <div class="title">添加到压缩文件</div>
+    <div class="g-caption"><div class="g-cap close"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.05"/></svg></div></div>
+  </div>
+  <div class="g-compress-body">
+    <div class="gc-name">
+      <label class="g-label">压缩文件名</label>
+      <div class="gc-name-row">
+        <div class="g-input focus"><span>E:\0Projects\c#_projects\simplezip\release\产品资料.zip</span></div>
+        <div class="g-btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M3 4.2h10M3 8h10M3 11.8h6"/></svg></div>
+      </div>
+    </div>
+    <div class="gc-grid">
+      <div class="g-panel gc-card">
+        <div class="g-title">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.2 4.2h6M11 4.2h2.8M2.2 8h1.6M6.2 8h7.6M2.2 11.8h5M9.5 11.8h4.3"/><circle cx="9.8" cy="4.2" r="1.5" fill="var(--g-panel)" stroke="currentColor"/><circle cx="4.7" cy="8" r="1.5" fill="var(--g-panel)" stroke="currentColor"/><circle cx="8.1" cy="11.8" r="1.5" fill="var(--g-panel)" stroke="currentColor"/></svg>
+          压缩参数<span class="tag">ZIP · Deflate</span>
+        </div>
+        <div class="gc-row"><span class="g-label">压缩格式</span><div class="g-select"><span>ZIP</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <div class="gc-row"><span class="g-label">压缩等级</span><div class="g-select"><span>5 - 标准压缩</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <div class="gc-row"><span class="g-label">压缩方法</span><div class="g-select"><span>Deflate</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <div class="gc-row"><span class="g-label">字典大小</span><div class="g-select"><span>32 KB</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <div class="gc-row"><span class="g-label">单词大小</span><div class="g-select" style="opacity:.6"><span>32</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <div class="gc-row"><span class="g-label">线程数</span><div style="display:flex;align-items:center;gap:6px"><div class="g-input" style="width:54px">16</div><span class="gc-unit">/ 16 个逻辑处理器</span></div></div>
+      </div>
+      <div class="gc-stack">
+        <div class="g-panel gc-card">
+          <div class="g-title">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7M13.2 2.8v2.8h-2.8"/></svg>
+            更新与路径
+          </div>
+          <div class="gc-row" style="grid-template-columns:56px 1fr"><span class="g-label">更新方式</span><div class="g-select"><span>添加并替换文件</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+          <div class="gc-row" style="grid-template-columns:56px 1fr"><span class="g-label">路径模式</span><div class="g-select"><span>相对路径</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+          <div class="gc-div"></div>
+          <div class="gc-checks">
+            <div class="g-check"><span class="g-box"></span><span>压缩共享文件</span></div>
+            <div class="g-check"><span class="g-box"></span><span>压缩后删除源文件 <span class="g-muted" style="font-size:9px;margin-left:2px">慎用</span></span></div>
+            <div class="g-check" style="opacity:.58"><span class="g-box"></span><span>创建自解压程序</span></div>
+          </div>
+        </div>
+        <div class="g-panel gc-card">
+          <div class="g-title">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="7" width="10.4" height="7" rx="1.8"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7"/></svg>
+            加密<span class="tag">AES-256</span>
+          </div>
+          <div class="gc-row" style="grid-template-columns:56px 1fr"><span class="g-label">输入密码</span><div class="gc-pw"><div class="g-input">••••••••••</div><span class="eye"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4S1.8 8 1.8 8Z"/><circle cx="8" cy="8" r="1.8"/></svg></span></div></div>
+          <div class="gc-row" style="grid-template-columns:56px 1fr"><span class="g-label">确认密码</span><div class="gc-pw"><div class="g-input">••••••••••</div><span class="eye"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4S1.8 8 1.8 8Z"/><circle cx="8" cy="8" r="1.8"/></svg></span></div></div>
+          <div class="gc-row" style="grid-template-columns:56px 1fr"><span class="g-label">加密算法</span><div class="g-select"><span>AES-256</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+          <div class="g-check" style="margin-top:5px"><span class="g-box"></span><span>显示密码</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="g-footer">
+    <div class="g-btn ghost">帮助</div><div class="g-btn">选项...</div>
+    <div class="grow"></div>
+    <div class="g-btn">取消</div><div class="g-btn primary">确定</div>
+  </div>
+</div>
+
+<!-- ===== 解压对话框 ===== -->
+<div class="glass-win gw-extract">
+  <div class="g-titlebar">
+    <img class="appicon" src="assets/style1.png" alt="">
+    <div class="title">解压到指定文件夹</div>
+    <div class="g-caption"><div class="g-cap close"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.05"/></svg></div></div>
+  </div>
+  <div class="g-extract-body">
+    <div class="g-panel gex-summary">
+      <img src="assets/style1.png" alt="">
+      <div>
+        <div class="name">产品资料.zip</div>
+        <div class="meta">4 个文件，2 个文件夹 · 2.0 MB · 2026/12/29 15:02</div>
+      </div>
+      <span class="badge">ZIP</span>
+    </div>
+    <div class="gex-target">
+      <label class="g-label">解压到</label>
+      <div class="gex-target-row">
+        <div class="g-input focus"><span>E:\0Projects\c#_projects\simplezip\release\产品资料\</span></div>
+        <div class="g-btn">浏览...</div>
+      </div>
+    </div>
+    <div class="g-panel gex-opt">
+      <div class="g-title" style="margin-bottom:8px">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.4 4.2h11.2M2.4 8h11.2M2.4 11.8h11.2"/><circle cx="5.4" cy="4.2" r="1.4" fill="var(--g-panel)" stroke="currentColor"/><circle cx="10.2" cy="8" r="1.4" fill="var(--g-panel)" stroke="currentColor"/><circle cx="6.2" cy="11.8" r="1.4" fill="var(--g-panel)" stroke="currentColor"/></svg>
+        解压选项<span class="g-muted" style="margin-left:auto;font-size:9px;font-weight:400">保留文件夹结构</span>
+      </div>
+      <div class="gex-grid">
+        <div><div class="gex-sub">覆盖策略</div><div class="g-select"><span>覆盖前询问</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <div><div class="gex-sub">路径模式</div><div class="g-select"><span>保留完整路径</span><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <div class="g-check"><span class="g-box checked"><svg viewBox="0 0 10 10" fill="none"><path d="M1.6 5.2l2.2 2.2 4.6-4.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>解压后打开目标文件夹</span></div>
+        <div class="g-check"><span class="g-box checked"><svg viewBox="0 0 10 10" fill="none"><path d="M1.6 5.2l2.2 2.2 4.6-4.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>保留文件修改时间</span></div>
+        <div class="g-check"><span class="g-box"></span><span>遇到错误时停止</span></div>
+        <div class="g-check"><span class="g-box"></span><span>跳过已存在的文件</span></div>
+      </div>
+      <div class="gex-div"></div>
+      <div class="gex-pw">
+        <span class="g-label">解压密码</span>
+        <div class="g-input"><span>未设置密码（如压缩包已加密，请在此输入）</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="g-footer">
+    <div class="g-btn ghost">帮助</div><div class="grow"></div>
+    <div class="g-btn">取消</div><div class="g-btn primary">确定</div>
+  </div>
+</div>
+
+<!-- ===== 进度窗口 ===== -->
+<div class="glass-win gw-progress">
+  <div class="g-titlebar">
+    <img class="appicon" src="assets/style1.png" alt="">
+    <div class="title">正在压缩 - 简单压缩</div>
+    <div class="g-caption"><div class="g-cap close"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.05"/></svg></div></div>
+  </div>
+  <div class="g-progress-body">
+    <div class="g-panel g-progress-card">
+      <div class="gp-head">
+        <img src="assets/style1.png" alt="">
+        <div>
+          <div class="h1">正在压缩 产品资料.zip</div>
+          <div class="h2">正在添加到压缩包：<b>界面预览.png</b></div>
+        </div>
+      </div>
+      <div class="gp-main">
+        <div class="gp-pct">68%</div>
+        <div class="gp-bytes"><b>12.4 MB</b> / 18.2 MB</div>
+      </div>
+      <div class="gp-bar"><div class="fill"></div></div>
+      <div class="gp-metrics">
+        <div class="gp-metric"><div class="k">当前速度</div><div class="v">42.6 MB/s</div></div>
+        <div class="gp-metric"><div class="k">已用时间</div><div class="v">00:00:08</div></div>
+        <div class="gp-metric"><div class="k">剩余时间</div><div class="v">约 1 秒</div></div>
+      </div>
+      <div class="gp-file">
+        <span class="ico"><svg viewBox="0 0 16 16" fill="none"><rect x="2" y="2.8" width="12" height="10.4" rx="1.8" fill="#EAF7F1" stroke="#8FA2AF" stroke-width="1"/><circle cx="5.4" cy="6" r="1.4" fill="#F2B84B"/><path d="M2.6 11.4l3.4-3.2 2.5 2.3 2.2-1.9 2.9 2.8" stroke="#4CC9E8" stroke-width="1.2" stroke-linejoin="round"/></svg></span>
+        <span>当前文件：<b>文档\设计稿\界面预览.png</b></span>
+      </div>
+      <div class="gp-foot">
+        <div class="grow"></div>
+        <div class="g-btn">取消</div>
+        <div class="g-btn primary">
+          <svg viewBox="0 0 14 14" fill="currentColor"><rect x="3" y="2.2" width="2.6" height="9.6" rx="0.8"/><rect x="8.4" y="2.2" width="2.6" height="9.6" rx="0.8"/></svg>
+          暂停
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

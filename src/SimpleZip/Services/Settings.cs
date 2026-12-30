@@ -176,6 +176,20 @@ namespace SimpleZip.Services
             }
         }
 
+        /// <summary>窗口材质：glass（玻璃/亚克力，自动降级）/ solid（纯色）。</summary>
+        public static string WindowMaterial
+        {
+            get
+            {
+                string v = GetString("WindowMaterial", "glass").Trim().ToLowerInvariant();
+                return v == "solid" ? "solid" : "glass";
+            }
+            set
+            {
+                SetString("WindowMaterial", string.Equals(value, "solid", StringComparison.OrdinalIgnoreCase) ? "solid" : "glass");
+            }
+        }
+
         public static string LastFolder
         {
             get

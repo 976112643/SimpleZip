@@ -44,6 +44,7 @@ namespace SimpleZip
                 }
             }
             TargetBox.Text = outputFolder.TrimEnd('\\') + "\\";
+            WindowGlass.Attach(this, RootBorder, 10);
             _init = false;
         }
 

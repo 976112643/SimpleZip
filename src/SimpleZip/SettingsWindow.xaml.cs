@@ -14,6 +14,7 @@ namespace SimpleZip
         {
             InitializeComponent();
             SelectByTag(ThemeCombo, Settings.Theme, 0);
+            SelectByTag(MaterialCombo, Settings.WindowMaterial, 0);
             SelectByTag(FormatCombo, Settings.DefaultFormat, 0);
             SelectByTag(LevelCombo, Settings.DefaultLevel.ToString(), 3);
             SelectByTag(OverwriteCombo, Settings.ExtractOverwrite, 0);
@@ -24,6 +25,7 @@ namespace SimpleZip
                 LogPathText.Text = "日志目录：" + Logger.LogDirectory + "\n日志文件：" + Logger.LogPath + "（单文件上限 2 MB，保留当前 + 2 份历史）";
             }
             catch { LogPathText.Text = "日志路径不可用"; }
+            WindowGlass.Attach(this, RootBorder, 10);
             _loading = false;
         }
 
@@ -89,6 +91,16 @@ namespace SimpleZip
             string theme = Tag(ThemeCombo) ?? "light";
             Settings.Theme = theme;
             ThemeManager.Apply(Settings.Theme);
+            NotifyOwner();
+        }
+
+        private void MaterialCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loading) return;
+            Settings.WindowMaterial = Tag(MaterialCombo) ?? "glass";
+            WindowGlass.ResetSupportCache();
+            ThemeManager.Apply(Settings.Theme, true);
+            WindowGlass.Refresh(this);
             NotifyOwner();
         }
 

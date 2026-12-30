@@ -45,7 +45,9 @@ namespace SimpleZip.Services
                 Logger.Info("压缩请求: archive=" + options.ArchivePath + " format=" + options.Format + " level=" + options.Level +
                             " update=" + options.UpdateMode + " inputs=" + (options.Inputs == null ? 0 : options.Inputs.Count) +
                             " [" + string.Join(" | ", options.Inputs ?? new List<string>()) + "] password=" +
-                            (string.IsNullOrEmpty(options.Password) ? "无" : "已设置") + " headless=" + Headless);
+                            (string.IsNullOrEmpty(options.Password) ? "无" : "已设置") + " headless=" + Headless +
+                            " excludes=" + ((options.ExcludeItems == null ? 0 : options.ExcludeItems.Count)) +
+                            " [" + string.Join(" | ", options.ExcludeItems ?? new List<string>()) + "]");
             }
             catch { }
             JobResult result;

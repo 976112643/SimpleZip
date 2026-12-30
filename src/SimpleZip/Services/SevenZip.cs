@@ -58,6 +58,8 @@ namespace SimpleZip.Services
         public string UpdateMode { get; set; } = "add"; // add | onlynew
         public string Password { get; set; }
         public string ExcludePatterns { get; set; }
+        /// <summary>结构化排除项（已转换为 7-Zip 通配符，不含 -x! 前缀）；优先于 ExcludePatterns。</summary>
+        public List<string> ExcludeItems { get; set; } = new List<string>();
         public string ThreadCount { get; set; }
         public string DictionarySize { get; set; }
         public string WordSize { get; set; }
@@ -368,8 +370,14 @@ namespace SimpleZip.Services
                 tSwitch = "-t" + (fmt == "7z" ? "7z" : fmt);
             }
             string inputs = string.Join(" ", o.Inputs.Select(QuoteArg));
-            var common = (o.ExcludePatterns ?? "").Split(new[] { ';', ',', '|' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => s.Trim()).Where(s => s.Length > 0).Select(s => "-x!" + QuoteArg(s));
+            IEnumerable<string> excludeSource;
+            if (o.ExcludeItems != null && o.ExcludeItems.Count > 0)
+                excludeSource = o.ExcludeItems;
+            else
+                excludeSource = (o.ExcludePatterns ?? "").Split(new[] { ';', ',', '|' }, StringSplitOptions.RemoveEmptyEntries);
+            var seenExcludes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var common = excludeSource.Select(s => (s ?? "").Trim()).Where(s => s.Length > 0 && seenExcludes.Add(s))
+                .Select(s => "-x!" + QuoteArg(s));
             string commonStr = string.Join(" ", common);
             string threads = string.IsNullOrWhiteSpace(o.ThreadCount) ? "" : " -mmt=" + o.ThreadCount.Trim();
             string extra = "";
@@ -408,6 +416,24 @@ namespace SimpleZip.Services
                           (commonStr.Length > 0 ? " " + commonStr : "") + " -bsp1 -- " + QuoteArg(outPath) + " " + inputs;
             steps.Add(step);
             return steps;
+        }
+
+        /// <summary>计算压缩输入的公共父目录（与 PrepareCompress 的相对路径根目录保持一致）。</summary>
+        public static string GetCompressionRoot(IEnumerable<string> inputs)
+        {
+            var parents = new List<string>();
+            foreach (string raw in inputs ?? Enumerable.Empty<string>())
+            {
+                try
+                {
+                    string p = Path.GetFullPath((raw ?? "").Trim('"'));
+                    if (!File.Exists(p) && !Directory.Exists(p)) continue;
+                    string d = Directory.Exists(p) ? Path.GetDirectoryName(p.TrimEnd('\\')) : Path.GetDirectoryName(p);
+                    if (!string.IsNullOrEmpty(d)) parents.Add(d);
+                }
+                catch { }
+            }
+            return CommonDirectory(parents);
         }
 
         private static string CommonDirectory(IEnumerable<string> dirs)
