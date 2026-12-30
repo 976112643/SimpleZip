@@ -7,10 +7,11 @@
 #   pwsh -File scripts\publish-release.ps1 -SkipGitee       # 跳过 Gitee
 #   pwsh -File scripts\publish-release.ps1 -SkipTag         # 不创建/校验本地 tag
 #   pwsh -File scripts\publish-release.ps1 -SkipPushTag     # 不尝试 git push 标签
-# 凭据只从环境变量读取，不写入磁盘、不打印：
-#   GITHUB_TOKEN  GitHub Personal Access Token（也可先执行 gh auth login）
-#   GITEE_TOKEN   Gitee 私人令牌（需要 projects 权限）
-# 缺少 gh/token 时只打印待执行步骤，不报错、不阻塞构建。
+# 凭据只从环境变量或 Git 凭据管理器读取，不写入磁盘、不打印：
+#   GITHUB_TOKEN  GitHub Personal Access Token（也可使用 gh auth login，或 Git 凭据管理器中 github.com 的 HTTPS 凭据）
+#   GITEE_TOKEN   Gitee 私人令牌（需要 projects 权限；进程环境变量或用户级环境变量）
+# 无环境 token 时，GitHub 会尝试通过 `git credential fill` 读取本机 Git 凭据管理器的 github.com 凭据，仅用于本次 REST 请求。
+# 缺少 gh/token/凭据时只打印待执行步骤，不报错、不阻塞构建。
 param(
     [string]$Version,
     [switch]$DryRun,
@@ -54,6 +55,54 @@ function Get-HttpErrorStatus {
     return 0
 }
 
+function Remove-SecretText {
+    param([string]$Text, [string]$Secret)
+    if ([string]::IsNullOrEmpty($Text) -or [string]::IsNullOrEmpty($Secret)) { return $Text }
+    return $Text.Replace($Secret, '***')
+}
+
+function Get-GitHubCredentialToken {
+    # 通过 `git credential fill` 只读获取 github.com 的已存凭据；不输出、不落盘。
+    # 使用非交互环境，避免凭据缺失时弹出登录窗口。
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'git'
+        $psi.Arguments = 'credential fill'
+        $psi.RedirectStandardInput = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
+        $psi.EnvironmentVariables['GCM_INTERACTIVE'] = 'never'
+        $p = [System.Diagnostics.Process]::Start($psi)
+        try {
+            $p.StandardInput.Write("protocol=https`nhost=github.com`n`n")
+            $p.StandardInput.Close()
+            $stdout = $p.StandardOutput.ReadToEnd()
+            $stderr = $p.StandardError.ReadToEnd()
+            if (-not $p.WaitForExit(10000)) {
+                try { $p.Kill() } catch { }
+                return $null
+            }
+            if ($p.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($stdout)) { return $null }
+            $username = $null
+            $password = $null
+            foreach ($line in ($stdout -split "`r?`n")) {
+                if ($line -match '^username=(.*)$') { $username = $Matches[1].Trim() }
+                elseif ($line -match '^password=(.*)$') { $password = $Matches[1].Trim() }
+            }
+            if ([string]::IsNullOrWhiteSpace($password)) { return $null }
+            if ($password -eq 'x-oauth-basic' -and $username) { return $username }
+            return $password
+        } finally {
+            try { $p.Dispose() } catch { }
+        }
+    } catch {
+        return $null
+    }
+}
+
 function Invoke-GitHubTokenPublish {
     param([string]$Token, [string]$Repo, [string]$Tag, [string]$Version, [string]$NotesPath, [string[]]$Files)
     $headers = @{
@@ -76,7 +125,7 @@ function Invoke-GitHubTokenPublish {
             $bytes = [Text.Encoding]::UTF8.GetBytes($patch)
             $release = Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/$Repo/releases/$($release.id)" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 60
         } catch {
-            Write-Warning "[GitHub] 更新 Release 说明失败（继续上传资产）：$($_.Exception.Message)"
+            Write-Warning ("[GitHub] 更新 Release 说明失败（继续上传资产）：" + (Remove-SecretText $_.Exception.Message $Token))
         }
     } else {
         $payload = @{ tag_name = $Tag; name = "SimpleZip $Version"; body = $notes; draft = $false; prerelease = $false } | ConvertTo-Json -Depth 5
@@ -90,7 +139,7 @@ function Invoke-GitHubTokenPublish {
         $assets = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$Repo/releases/$releaseId/assets" -Headers $headers -TimeoutSec 30
         foreach ($a in @($assets)) { if ($a.name) { $existing[$a.name] = $a.id } }
     } catch {
-        Write-Warning "[GitHub] 读取已有资产列表失败：$($_.Exception.Message)"
+        Write-Warning ("[GitHub] 读取已有资产列表失败：" + (Remove-SecretText $_.Exception.Message $Token))
     }
     Add-Type -AssemblyName System.Net.Http
     foreach ($file in $Files) {
@@ -99,7 +148,7 @@ function Invoke-GitHubTokenPublish {
             try {
                 Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$Repo/releases/assets/$($existing[$name])" -Headers $headers -TimeoutSec 30 | Out-Null
             } catch {
-                Write-Warning "[GitHub] 删除旧资产 $name 失败（尝试覆盖上传）：$($_.Exception.Message)"
+                Write-Warning ("[GitHub] 删除旧资产 $name 失败（尝试覆盖上传）：" + (Remove-SecretText $_.Exception.Message $Token))
             }
         }
         $uploadUrl = "https://uploads.github.com/repos/$Repo/releases/$releaseId/assets?name=" + [Uri]::EscapeDataString($name)
@@ -141,7 +190,7 @@ function Invoke-GiteePublish {
     } catch {
         $code = Get-HttpErrorStatus $_
         if ($code -ne 404) {
-            Write-Warning "[Gitee] 查询 Release 失败（尝试直接创建）：$($_.Exception.Message)"
+            Write-Warning ("[Gitee] 查询 Release 失败（尝试直接创建）：" + (Remove-SecretText $_.Exception.Message $Token))
         }
     }
     if (-not $releaseId) {
@@ -271,22 +320,42 @@ if ($SkipTag) {
     }
 }
 
+# ---- 凭据解析（只从环境变量 / Git 凭据管理器读取，不打印、不落盘） ----
+$githubToken = $env:GITHUB_TOKEN
+if (-not $githubToken) { $githubToken = $env:GH_TOKEN }
+if (-not $githubToken) { $githubToken = [Environment]::GetEnvironmentVariable('GITHUB_TOKEN', 'User') }
+if (-not $githubToken) { $githubToken = [Environment]::GetEnvironmentVariable('GITHUB_TOKEN', 'Machine') }
+$githubTokenSource = if ($githubToken) { 'GITHUB_TOKEN' } else { '' }
+$ghCmd = Get-Command gh -ErrorAction SilentlyContinue
+
+$giteeToken = $env:GITEE_TOKEN
+if (-not $giteeToken) { $giteeToken = [Environment]::GetEnvironmentVariable('GITEE_TOKEN', 'User') }
+if (-not $giteeToken) { $giteeToken = [Environment]::GetEnvironmentVariable('GITEE_TOKEN', 'Machine') }
+
 # ---- GitHub Release ----
 $releaseNotesCommands = @(
     "gh release create $tag --repo $githubRepo --title `"SimpleZip $Version`" --notes-file docs\Release-README.txt release\SimpleZip-Setup-$Version.exe release\SimpleZip-$Version-win64.zip release\SHA256SUMS.txt",
     "若 Release 已存在：gh release upload $tag --repo $githubRepo --clobber release\SimpleZip-Setup-$Version.exe release\SimpleZip-$Version-win64.zip release\SHA256SUMS.txt",
-    "或设置环境变量 GITHUB_TOKEN 后运行本脚本，使用 GitHub REST API 创建 Release 并上传资产"
+    "或设置环境变量 GITHUB_TOKEN，或在 Git 凭据管理器中保存 github.com 凭据（本脚本会通过 git credential fill 只读获取）后运行本脚本，使用 GitHub REST API 创建 Release 并上传资产"
 )
 if ($SkipGitHub) {
     Write-Host "[GitHub] 已按参数跳过"
 } elseif ($DryRun) {
     Write-Host "[DryRun][GitHub] Release: https://github.com/$githubRepo/releases/tag/$tag"
     Write-Host "[DryRun][GitHub] 将上传：$(Split-Path $setupPath -Leaf), $(Split-Path $zipPath -Leaf), SHA256SUMS.txt"
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue) -and -not $env:GITHUB_TOKEN) {
-        Write-PendingBlock 'GitHub（缺少 gh 与 GITHUB_TOKEN）' $releaseNotesCommands
+    $dryGithubCredAvailable = [bool]$githubToken
+    if (-not $ghCmd -and -not $dryGithubCredAvailable) {
+        $credProbe = Get-GitHubCredentialToken
+        if ($credProbe) {
+            $dryGithubCredAvailable = $true
+            $credProbe = $null
+            Write-Host "[DryRun][GitHub] 检测到 Git 凭据管理器中的 github.com 凭据（仅检测，不打印）"
+        }
+    }
+    if (-not $ghCmd -and -not $dryGithubCredAvailable) {
+        Write-PendingBlock 'GitHub（缺少 gh、GITHUB_TOKEN 与 Git 凭据）' $releaseNotesCommands
     }
 } else {
-    $ghCmd = Get-Command gh -ErrorAction SilentlyContinue
     $githubDone = $false
     if ($ghCmd) {
         try {
@@ -305,23 +374,28 @@ if ($SkipGitHub) {
             }
             $githubDone = $true
         } catch {
-            Write-Warning "[GitHub] gh 发布失败：$($_.Exception.Message)"
+            Write-Warning ("[GitHub] gh 发布失败：" + (Remove-SecretText $_.Exception.Message $githubToken))
+        }
+    }
+    if (-not $githubDone -and -not $githubToken) {
+        $credToken = Get-GitHubCredentialToken
+        if ($credToken) {
+            $githubToken = $credToken
+            $githubTokenSource = 'Git 凭据管理器（git credential fill）'
+            $credToken = $null
+        }
+    }
+    if (-not $githubDone -and $githubToken) {
+        try {
+            Invoke-GitHubTokenPublish -Token $githubToken -Repo $githubRepo -Tag $tag -Version $Version -NotesPath $notesPath -Files $assets
+            $githubDone = $true
+            Write-Host "[GitHub] 已通过 $githubTokenSource REST API 发布：https://github.com/$githubRepo/releases/tag/$tag"
+        } catch {
+            Write-Warning ("[GitHub] token 发布失败：" + (Remove-SecretText $_.Exception.Message $githubToken))
         }
     }
     if (-not $githubDone) {
-        if ($env:GITHUB_TOKEN) {
-            try {
-                Invoke-GitHubTokenPublish -Token $env:GITHUB_TOKEN -Repo $githubRepo -Tag $tag -Version $Version -NotesPath $notesPath -Files $assets
-                $githubDone = $true
-                Write-Host "[GitHub] 已通过 GITHUB_TOKEN REST API 发布：https://github.com/$githubRepo/releases/tag/$tag"
-            } catch {
-                Write-Warning "[GitHub] token 发布失败：$($_.Exception.Message)"
-            }
-        } else {
-            Write-PendingBlock 'GitHub（缺少 gh 与 GITHUB_TOKEN，未发布）' $releaseNotesCommands
-            $githubDone = $true
-            $githubSkipped = $true
-        }
+        Write-PendingBlock 'GitHub（缺少 gh、GITHUB_TOKEN 与 Git 凭据，未发布）' $releaseNotesCommands
     }
 }
 
@@ -329,22 +403,22 @@ if ($SkipGitHub) {
 $giteeCommands = @(
     "在 Gitee 仓库 https://gitee.com/$giteeRepo/releases 手动创建 Release：tag=$tag，标题=`"SimpleZip $Version`"，说明使用 docs\Release-README.txt",
     "上传资产：release\$(Split-Path $setupPath -Leaf)、release\$(Split-Path $zipPath -Leaf)、release\SHA256SUMS.txt",
-    "或设置环境变量 GITEE_TOKEN（projects 权限）后重新运行本脚本，自动调用 Gitee OpenAPI 创建 Release 并 attach_files 上传"
+    "或设置 GITEE_TOKEN（进程或用户级环境变量，需要 projects 权限）后重新运行本脚本，自动调用 Gitee OpenAPI 创建 Release 并 attach_files 上传"
 )
 if ($SkipGitee) {
     Write-Host "[Gitee] 已按参数跳过"
 } elseif ($DryRun) {
     Write-Host "[DryRun][Gitee] Release: https://gitee.com/$giteeRepo/releases/tag/$tag"
     Write-Host "[DryRun][Gitee] 将上传：$(Split-Path $setupPath -Leaf), $(Split-Path $zipPath -Leaf), SHA256SUMS.txt"
-    if (-not $env:GITEE_TOKEN) { Write-PendingBlock 'Gitee（缺少 GITEE_TOKEN）' $giteeCommands }
-} elseif (-not $env:GITEE_TOKEN) {
+    if (-not $giteeToken) { Write-PendingBlock 'Gitee（缺少 GITEE_TOKEN）' $giteeCommands }
+} elseif (-not $giteeToken) {
     Write-PendingBlock 'Gitee（缺少 GITEE_TOKEN，未发布）' $giteeCommands
 } else {
     try {
-        Invoke-GiteePublish -Token $env:GITEE_TOKEN -Repo $giteeRepo -Tag $tag -Version $Version -NotesPath $notesPath -Files $assets
+        Invoke-GiteePublish -Token $giteeToken -Repo $giteeRepo -Tag $tag -Version $Version -NotesPath $notesPath -Files $assets
         Write-Host "[Gitee] 已通过 GITEE_TOKEN 发布：https://gitee.com/$giteeRepo/releases/tag/$tag"
     } catch {
-        Write-Warning "[Gitee] 发布失败：$($_.Exception.Message)"
+        Write-Warning ("[Gitee] 发布失败：" + (Remove-SecretText $_.Exception.Message $giteeToken))
         Write-PendingBlock 'Gitee 手动待执行步骤' $giteeCommands
     }
 }

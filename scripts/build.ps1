@@ -99,6 +99,7 @@ $copies = @(
     @{ Src = Join-Path $root 'engine\7z.exe'; Dest = '7z.exe' },
     @{ Src = Join-Path $root 'engine\7-zip.dll'; Dest = '7-zip.dll' },
     @{ Src = Join-Path $root 'assets\License.txt'; Dest = 'License.txt' },
+    @{ Src = Join-Path $root 'LICENSE'; Dest = 'LICENSE' },
     @{ Src = $readmeOut; Dest = 'README.txt' }
 )
 foreach ($c in $copies) {

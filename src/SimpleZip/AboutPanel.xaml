@@ -17,7 +17,8 @@
             <TextBlock Text="压缩/解压引擎：7-Zip 26.06（7z.dll / 7z.exe）" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
             <TextBlock Text="界面框架：WPF (.NET Framework 4.6.2)" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
             <TextBlock Text="资源管理器扩展：7-zip.dll（Shell 右键菜单）" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
-            <TextBlock Text="许可：GNU LGPL v2.1+（详见 License.txt）" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10" />
+            <TextBlock Text="开源协议：MIT（本项目自有代码，详见 LICENSE）" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
+            <TextBlock Text="第三方许可：7-Zip 26.06 为 GNU LGPL v2.1+（含 unRAR restriction 等，详见 License.txt）" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10" TextWrapping="Wrap" LineHeight="18" />
             <Border Height="1" Background="{DynamicResource BorderBrushLight}" Margin="0,0,0,10" />
             <TextBlock Text="运行日志" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
             <TextBlock x:Name="LogPathText" Text="正在读取日志路径..." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,10" />

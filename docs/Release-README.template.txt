@@ -80,7 +80,8 @@ SimpleZipSparse.cer                   自签名代码签名公开证书（CN=Sim
 modern-menu.ps1                       稀疏包注册/移除/诊断脚本（安装器调用）
 Lang\zh-cn.txt                        简体中文语言文件
 icons\style1.ico                      默认压缩包图标
-License.txt                           7-Zip LGPL 许可文本
+LICENSE                               本项目自有代码的 MIT 开源协议
+License.txt                           7-Zip 引擎许可文本（GNU LGPL v2.1+、unRAR restriction 等）
 README.txt                            本说明
 
 主要功能
@@ -199,15 +200,16 @@ SimpleZip.exe "<文件夹路径>"           启动主窗口并打开该文件夹
   2. 运行发布脚本（创建/校验本地 tag vYYYY.MM.DD.N；缺少 gh/token 时只打印待执行步骤，不阻塞）：
        pwsh -File scripts\publish-release.ps1
        可选参数：-DryRun（仅打印步骤）、-SkipGitHub、-SkipGitee、-SkipTag、-SkipPushTag、-Version YYYY.MM.DD.N
-  3. GitHub 发布：优先使用已登录的 gh CLI；否则读取环境变量 GITHUB_TOKEN（不落盘、不打印），
+  3. GitHub 发布：优先使用已登录的 gh CLI；否则读取 GITHUB_TOKEN / GH_TOKEN，或在未设置环境 token 时
+     通过 `git credential fill` 从 Git 凭据管理器只读获取 github.com 凭据（不落盘、不打印），
      通过 GitHub REST API 创建/更新 Release 并上传 Setup、portable zip、SHA256SUMS.txt。
      也可手动执行：
        gh release create vYYYY.MM.DD.N --repo 976112643/SimpleZip --title "SimpleZip YYYY.MM.DD.N" --notes-file docs\Release-README.txt release\SimpleZip-Setup-YYYY.MM.DD.N.exe release\SimpleZip-YYYY.MM.DD.N-win64.zip release\SHA256SUMS.txt
-  4. Gitee 发布：设置环境变量 GITEE_TOKEN（需要 projects 权限，不落盘、不打印）后重新运行脚本，
+  4. Gitee 发布：设置 GITEE_TOKEN（进程或用户级环境变量，需要 projects 权限，不落盘、不打印）后运行脚本，
      自动调用 Gitee OpenAPI 创建 Release 并 attach_files 上传三个资产；未设置 token 时打印 Gitee 手动创建 Release
      与上传资产步骤（仓库 https://gitee.com/id0911/SimpleZip/releases）。
   5. 发布后用“帮助 -> 检查更新...”验证新版本可被两个源查询到；发行说明取自 docs\Release-README.txt。
-  · 发布脚本不会修改或删除历史 release 文件；token 只从环境变量读取，不会写入仓库或日志。
+  · 发布脚本不会修改或删除历史 release 文件；token 只从环境变量 / Git 凭据管理器读取，不会写入仓库或日志。
 
 Win11 现代菜单诊断（PowerShell，仅 Windows 11 build >= 22000 启用；Win10 返回 Skipped）：
   powershell -ExecutionPolicy Bypass -File modern-menu.ps1 -Action Status
@@ -231,8 +233,13 @@ SimpleZip.exe 支持按扩展传入的参数运行：
 参数按 Windows 引号规则解析；目标路径与参数值支持中文、空格、长路径及结尾反斜杠，
 -o 指定的目标目录不存在时自动创建。
 
-授权
-----
-本程序基于 Igor Pavlov 的 7-Zip 26.06（GNU LGPL v2.1+，含 unRAR restriction）。
-修改后的 7-Zip 对应源码位于本仓库 7zip 目录；二进制随包附带 License.txt。
+开源协议
+--------
+本项目自有代码（WPF 界面、安装器、脚本、SimpleZipModernMenu 等）采用 MIT License，
+Copyright (c) 2026 976112643，详见仓库根目录 LICENSE 与安装目录/便携包中的 LICENSE 文件。
+
+第三方组件：
+- 7-Zip 26.06：GNU LGPL v2.1+（部分文件含 unRAR license restriction、BSD 2/3-clause 或 public domain，
+  详见 License.txt 与仓库 7zip/DOC/License.txt）。修改后的 7-Zip 对应源码位于本仓库 7zip 目录。
+- 7-Zip Copyright (C) 1999-2026 Igor Pavlov。
 “简单压缩 / SimpleZip”为本项目名称，与原 7-Zip 作者无关。

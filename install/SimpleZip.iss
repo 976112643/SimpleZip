@@ -55,7 +55,8 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 
 ; 7-zip.dll 与 SimpleZipModernMenu.dll 仅在内容哈希变化时才替换，并在替换前停止 Explorer，注册完成后立即恢复
 [Files]
-Source: "..\release\SimpleZip\*"; DestDir: "{app}"; Excludes: "7-zip.dll,SimpleZip.exe,SimpleZipModernMenu.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\release\SimpleZip\*"; DestDir: "{app}"; Excludes: "7-zip.dll,SimpleZip.exe,SimpleZipModernMenu.dll,LICENSE"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\release\SimpleZip\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\SimpleZip\7-zip.dll"; DestDir: "{app}"; Check: ShouldCopyClassicDll; Flags: ignoreversion restartreplace
 Source: "..\release\SimpleZip\SimpleZip.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 Source: "..\release\SimpleZip\SimpleZipModernMenu.dll"; DestDir: "{app}"; Check: ShouldCopyModernDll; Flags: ignoreversion restartreplace
