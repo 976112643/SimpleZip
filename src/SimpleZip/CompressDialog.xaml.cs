@@ -294,7 +294,7 @@ namespace SimpleZip
             string path = ArchivePathBox.Text.Trim().Trim('"');
             if (string.IsNullOrEmpty(path))
             {
-                MessageBox.Show(this, "请输入压缩文件名。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "请输入压缩文件名。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
                 ArchivePathBox.Focus();
                 return;
             }
@@ -308,13 +308,13 @@ namespace SimpleZip
             try { dir = Path.GetDirectoryName(path); } catch { }
             if (string.IsNullOrEmpty(dir))
             {
-                MessageBox.Show(this, "压缩文件路径无效。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "压缩文件路径无效。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             try { Directory.CreateDirectory(dir); }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "无法创建目标文件夹：\n" + ex.Message, "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "无法创建目标文件夹：\n" + ex.Message, "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -322,13 +322,13 @@ namespace SimpleZip
             string pwd2 = ShowPasswordCheck.IsChecked == true ? Password2VisibleBox.Text : Password2Box.Password;
             if (!string.IsNullOrEmpty(pwd) && pwd != pwd2)
             {
-                MessageBox.Show(this, "两次输入的密码不一致，请重新输入。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "两次输入的密码不一致，请重新输入。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             string fmt = CurrentFormat;
             if (!string.IsNullOrEmpty(pwd) && (fmt == "tar" || fmt == "tar.gz" || fmt == "xz" || fmt == "bz2"))
             {
-                MessageBox.Show(this, "TAR / TAR.GZ / XZ / BZ2 格式不支持加密。请选择 7Z 或 ZIP 格式。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "TAR / TAR.GZ / XZ / BZ2 格式不支持加密。请选择 7Z 或 ZIP 格式。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             if ((fmt == "tar" || fmt == "tar.gz" || fmt == "xz" || fmt == "bz2") && UpdateCombo.SelectedIndex > 0)
@@ -337,17 +337,17 @@ namespace SimpleZip
             }
             if (File.Exists(path))
             {
-                var r = MessageBox.Show(this, "文件已存在：\n" + path + "\n\n是否更新/覆盖该压缩文件？", "添加到压缩文件", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var r = UiDialogs.Show(this, "文件已存在：\n" + path + "\n\n是否更新/覆盖该压缩文件？", "添加到压缩文件", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (r != MessageBoxResult.Yes) return;
             }
             if (_inputs.Count == 0)
             {
-                MessageBox.Show(this, "没有可压缩的文件或文件夹。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "没有可压缩的文件或文件夹。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             if (DeleteSourceCheck.IsChecked == true)
             {
-                var r = MessageBox.Show(this, "压缩完成后将删除源文件/文件夹，是否继续？", "添加到压缩文件", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                var r = UiDialogs.Show(this, "压缩完成后将删除源文件/文件夹，是否继续？", "添加到压缩文件", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (r != MessageBoxResult.Yes) return;
             }
             int level = 5;
@@ -383,7 +383,7 @@ namespace SimpleZip
 
         private void HelpButton_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show(this,
+            UiDialogs.Show(this,
                 "选择压缩格式、等级和更新方式后点击“确定”。\n\n" +
                 "· 7Z 支持 LZMA2 与 AES-256 加密\n" +
                 "· ZIP 支持 Deflate 与 AES-256 加密\n" +
@@ -435,7 +435,7 @@ namespace SimpleZip
         {
             if (_inputs.Count == 0)
             {
-                MessageBox.Show(this, "没有可压缩的文件或文件夹，无法选择排除项。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "没有可压缩的文件或文件夹，无法选择排除项。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             if (TabExclude != null) TabExclude.IsChecked = true;

@@ -43,10 +43,16 @@ namespace SimpleZip
             try { AllowSetForegroundWindow(ASFW_ANY); } catch { }
         }
 
+        /// <summary>基准/自检模式禁止抢占前台焦点。</summary>
+        internal static bool SuppressActivation;
+
         /// <summary>在窗口加载完成后只执行一次前台激活。</summary>
         public static void Attach(Window window)
         {
-            if (window == null) return;
+            if (window == null || SuppressActivation) return;
+            // 已有 Owner 的模态子窗（设置/压缩/解压/消息框等）由 WPF/Win32 自动管理前台归属，不再抢占焦点；
+            // 离屏预热窗口（ShowActivated=false）也不应激活。
+            if (window.Owner != null || !window.ShowActivated) return;
             window.Dispatcher.BeginInvoke(new Action(() => ActivateOnce(window)), DispatcherPriority.Loaded);
         }
 

@@ -53,6 +53,8 @@ namespace SimpleZip
         private bool _suppressAddress;
         private int _loadVersion;
         private string _pendingSelectPath;
+        private bool _settingsPrewarmed;
+        private bool _settingsOpen;
 
         public MainWindow(string initialTarget = null)
         {
@@ -69,6 +71,43 @@ namespace SimpleZip
             UpdateMaximizeIcon();
             // 先让窗口完成首帧绘制，再异步读取目录与图标，避免冷启动阻塞在磁盘/Shell 调用上
             Dispatcher.BeginInvoke(new Action(LoadInitialLocation), DispatcherPriority.Background);
+            // 主窗口空闲后离屏预热设置窗口的 XAML/控件模板/JIT，使首次打开设置页不再等待冷加载
+            var prewarmTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+            prewarmTimer.Tick += (s, e) =>
+            {
+                prewarmTimer.Stop();
+                PrewarmSettingsWindow();
+            };
+            prewarmTimer.Start();
+        }
+
+        /// <summary>离屏预热设置窗口：不激活、不抢焦点、不占任务栏，完成后立即关闭。</summary>
+        private void PrewarmSettingsWindow()
+        {
+            if (_settingsPrewarmed || _settingsOpen) return;
+            _settingsPrewarmed = true;
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                var win = new SettingsWindow
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -32000,
+                    Top = -32000,
+                    ShowInTaskbar = false,
+                    ShowActivated = false
+                };
+                win.ContentRendered += (s, e) =>
+                {
+                    try { win.Close(); } catch { }
+                    Logger.Info("设置预热: 完成 ms=" + sw.ElapsedMilliseconds);
+                };
+                win.Show();
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("设置预热失败", ex);
+            }
         }
 
         private void LoadInitialLocation()
@@ -110,7 +149,7 @@ namespace SimpleZip
             folder = Path.GetFullPath(folder);
             if (!Directory.Exists(folder))
             {
-                MessageBox.Show(this, "找不到文件夹：\n" + folder, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "找不到文件夹：\n" + folder, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             _loc = new BrowserLocation { Folder = folder };
@@ -133,13 +172,13 @@ namespace SimpleZip
             catch (Exception ex)
             {
                 Mouse.OverrideCursor = null;
-                MessageBox.Show(this, "无法打开压缩包：\n" + archivePath + "\n\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "无法打开压缩包：\n" + archivePath + "\n\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             finally { Mouse.OverrideCursor = null; }
             if (string.IsNullOrEmpty(listing.Format) && listing.Entries.Count == 0)
             {
-                MessageBox.Show(this, "无法打开压缩包或格式不受支持：\n" + archivePath, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "无法打开压缩包或格式不受支持：\n" + archivePath, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             _listing = listing;
@@ -346,7 +385,7 @@ namespace SimpleZip
         {
             _rows = rows ?? new List<FileRow>();
             if (!string.IsNullOrEmpty(error))
-                MessageBox.Show(this, error, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, error, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
             _suppressAddress = true;
             FileListView.ItemsSource = null;
             FileListView.ItemsSource = _rows;
@@ -487,6 +526,41 @@ namespace SimpleZip
             OpenRow(row);
         }
 
+        private void FileListView_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            try
+            {
+                var item = ItemsControl.ContainerFromElement(FileListView, e.OriginalSource as DependencyObject) as ListViewItem;
+                if (item != null && !item.IsSelected)
+                {
+                    FileListView.SelectedItems.Clear();
+                    item.IsSelected = true;
+                }
+            }
+            catch { }
+        }
+
+        private void FileListContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            var selected = SelectedRows();
+            bool inArchive = _loc.IsArchive;
+            bool archiveContext = inArchive || selected.Any(r => r.IsArchive);
+            CtxOpenItem.IsEnabled = FileListView.SelectedItem != null;
+            CtxExtractItem.IsEnabled = archiveContext;
+            CtxTestItem.IsEnabled = archiveContext;
+            CtxCompressItem.IsEnabled = !inArchive;
+            CtxCopyItem.IsEnabled = !inArchive && selected.Count > 0;
+            CtxMoveItem.IsEnabled = !inArchive && selected.Count > 0;
+            CtxDeleteItem.IsEnabled = !inArchive && selected.Count > 0;
+            CtxInfoItem.IsEnabled = true;
+        }
+
+        private void FileListCtxOpen_Click(object sender, RoutedEventArgs e)
+        {
+            var row = FileListView.SelectedItem as FileRow;
+            if (row != null) OpenRow(row);
+        }
+
         private void OpenRow(FileRow row)
         {
             if (row.IsParent) { GoUp(); return; }
@@ -504,7 +578,7 @@ namespace SimpleZip
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "无法打开文件：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "无法打开文件：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -533,7 +607,7 @@ namespace SimpleZip
                 }
                 if (!File.Exists(extracted))
                 {
-                    MessageBox.Show(this, "无法打开压缩包内文件：\n" + output.Trim(), "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    UiDialogs.Show(this, "无法打开压缩包内文件：\n" + output.Trim(), "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 Process.Start(new ProcessStartInfo(extracted) { UseShellExecute = true });
@@ -541,7 +615,7 @@ namespace SimpleZip
             catch (Exception ex)
             {
                 Mouse.OverrideCursor = null;
-                MessageBox.Show(this, "无法打开压缩包内文件：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "无法打开压缩包内文件：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -580,7 +654,7 @@ namespace SimpleZip
             else inputs = _rows.Where(r => !r.IsParent).Select(r => r.FullPath).ToList();
             if (inputs.Count == 0)
             {
-                MessageBox.Show(this, "当前文件夹为空，没有可压缩的内容。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "当前文件夹为空，没有可压缩的内容。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             var dlg = new CompressDialog(inputs, null, null) { Owner = this };
@@ -613,7 +687,7 @@ namespace SimpleZip
             var targets = ArchiveTargets();
             if (targets.Count == 0)
             {
-                MessageBox.Show(this, "请先选择一个压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "请先选择一个压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             var dlg = new ExtractDialog(targets) { Owner = this };
@@ -684,7 +758,7 @@ namespace SimpleZip
             var targets = ArchiveTargets();
             if (targets.Count == 0)
             {
-                MessageBox.Show(this, "请先选择一个压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "请先选择一个压缩包。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             JobRunner.RunTest(this, targets);
@@ -703,7 +777,7 @@ namespace SimpleZip
             dest = Path.GetFullPath(dest);
             if (string.Equals(dest.TrimEnd('\\'), _loc.Folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show(this, "目标文件夹与当前文件夹相同。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "目标文件夹与当前文件夹相同。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             int errors = 0;
@@ -718,7 +792,7 @@ namespace SimpleZip
                     {
                         if (Directory.Exists(target))
                         {
-                            var r = MessageBox.Show(this, "目标位置已存在文件夹：" + row.Name + "\n是否合并/覆盖？", "简单压缩", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                            var r = UiDialogs.Show(this, "目标位置已存在文件夹：" + row.Name + "\n是否合并/覆盖？", "简单压缩", MessageBoxButton.YesNo, MessageBoxImage.Question);
                             if (r != MessageBoxResult.Yes) continue;
                         }
                         CopyDirectory(row.FullPath, target);
@@ -728,7 +802,7 @@ namespace SimpleZip
                     {
                         if (File.Exists(target))
                         {
-                            var r = MessageBox.Show(this, "目标位置已存在文件：" + row.Name + "\n是否覆盖？", "简单压缩", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                            var r = UiDialogs.Show(this, "目标位置已存在文件：" + row.Name + "\n是否覆盖？", "简单压缩", MessageBoxButton.YesNo, MessageBoxImage.Question);
                             if (r != MessageBoxResult.Yes) continue;
                         }
                         File.Copy(row.FullPath, target, true);
@@ -739,7 +813,7 @@ namespace SimpleZip
             }
             Mouse.OverrideCursor = null;
             RefreshList();
-            if (errors > 0) MessageBox.Show(this, "部分项目处理失败（" + errors + " 项）：\n" + lastError, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (errors > 0) UiDialogs.Show(this, "部分项目处理失败（" + errors + " 项）：\n" + lastError, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         private static void CopyDirectory(string source, string target)
@@ -772,12 +846,12 @@ namespace SimpleZip
         {
             if (_loc.IsArchive)
             {
-                MessageBox.Show(this, "压缩包内部暂不支持直接删除条目，请先解压后重新压缩。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "压缩包内部暂不支持直接删除条目，请先解压后重新压缩。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             var selected = SelectedRows();
             if (selected.Count == 0) return;
-            var r = MessageBox.Show(this, string.Format("确定要删除选中的 {0} 项吗？\n此操作无法撤销。", selected.Count), "删除", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            var r = UiDialogs.Show(this, string.Format("确定要删除选中的 {0} 项吗？\n此操作无法撤销。", selected.Count), "删除", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (r != MessageBoxResult.Yes) return;
             int errors = 0;
             string lastError = null;
@@ -791,7 +865,7 @@ namespace SimpleZip
                 catch (Exception ex) { errors++; lastError = ex.Message; }
             }
             RefreshList();
-            if (errors > 0) MessageBox.Show(this, "部分项目删除失败（" + errors + " 项）：\n" + lastError, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (errors > 0) UiDialogs.Show(this, "部分项目删除失败（" + errors + " 项）：\n" + lastError, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         private void InfoButton_Click(object sender, RoutedEventArgs e)
@@ -807,7 +881,7 @@ namespace SimpleZip
                 sb.AppendLine("压缩后大小：" + ProgressWindow.FormatBytes(_listing.PhysicalSize));
                 sb.AppendLine("加密：" + (_listing.Encrypted ? "是" : "否"));
                 if (File.Exists(_loc.Archive)) sb.AppendLine("修改日期：" + File.GetLastWriteTime(_loc.Archive).ToString("yyyy/MM/dd HH:mm"));
-                MessageBox.Show(this, sb.ToString().TrimEnd(), "压缩包信息", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, sb.ToString().TrimEnd(), "压缩包信息", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
@@ -816,7 +890,7 @@ namespace SimpleZip
                 string free = "";
                 try { free = ProgressWindow.FormatBytes(new DriveInfo(Path.GetPathRoot(_loc.Folder)).AvailableFreeSpace); } catch { }
                 string info = "文件夹：" + _loc.Folder + "\n对象数量：" + count + "\n文件总大小：" + ProgressWindow.FormatBytes(size) + "\n可用空间：" + free;
-                MessageBox.Show(this, info, "文件夹信息", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, info, "文件夹信息", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -836,12 +910,12 @@ namespace SimpleZip
                 {
                     if (File.Exists(input) && ArchiveTypes.IsArchive(input)) { OpenArchive(input, "", true); return; }
                     if (Directory.Exists(input)) { NavigateFolder(input, true); return; }
-                    MessageBox.Show(this, "找不到路径：\n" + input, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    UiDialogs.Show(this, "找不到路径：\n" + input, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
                     AddressBox.Text = _loc.Folder;
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, "路径无效：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    UiDialogs.Show(this, "路径无效：\n" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             else if (e.Key == Key.Escape && !_loc.IsArchive)
@@ -886,86 +960,28 @@ namespace SimpleZip
         }
         private void MenuGoComputer_Click(object sender, RoutedEventArgs e) { NavigateFolder(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\", true); }
 
-        private void MenuRepairAssoc_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                int n;
-                if (!AssocManager.IsAdministrator)
-                {
-                    var r = MessageBox.Show(this, "修复压缩包关联与右键菜单需要管理员权限，是否立即请求提升权限？", "简单压缩", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                    if (r != MessageBoxResult.Yes) return;
-                    if (!AssocManager.TryRunElevated("--register-assoc --no-restart", out int code, out string err))
-                    {
-                        MessageBox.Show(this, "无法获得管理员权限：" + err + "\n\n请右键单击 SimpleZip.exe 选择“以管理员身份运行”，或重新运行安装器勾选“修复关联与右键菜单”。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-                    if (code != 0)
-                    {
-                        MessageBox.Show(this, "修复失败（退出码 " + code + "）。请关闭正在占用 7-zip.dll 的资源管理器窗口或压缩软件后重试，或重新运行安装器。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-                    AssocManager.RestartExplorer();
-                    n = AssocManager.CountAssociations();
-                }
-                else
-                {
-                    n = AssocManager.RegisterAll();
-                    AssocManager.RestartExplorer();
-                }
-                MessageBox.Show(this, string.Format("已修复文件关联与资源管理器右键菜单。\n当前已生效压缩包关联：{0}/24。", n), "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "修复失败：" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        private void MenuRemoveAssoc_Click(object sender, RoutedEventArgs e)
-        {
-            var r = MessageBox.Show(this, "确定要移除压缩包文件关联与资源管理器右键菜单吗？\n用户偏好设置会保留。", "简单压缩", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (r != MessageBoxResult.Yes) return;
-            try
-            {
-                if (!AssocManager.IsAdministrator)
-                {
-                    if (!AssocManager.TryRunElevated("--unregister-assoc", out int code, out string err))
-                    {
-                        MessageBox.Show(this, "无法获得管理员权限：" + err + "\n\n请右键以管理员身份运行本程序。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-                    if (code != 0)
-                    {
-                        MessageBox.Show(this, "移除失败（退出码 " + code + "）。请关闭占用 7-zip.dll 的程序后重试。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-                }
-                else AssocManager.UnregisterAll();
-                MessageBox.Show(this, "已移除压缩包关联与右键菜单。", "简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "移除失败：" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        private void MenuAssocStatus_Click(object sender, RoutedEventArgs e)
-        {
-            int n = AssocManager.CountAssociations();
-            bool shell = AssocManager.ShellExtensionRegistered();
-            bool admin = AssocManager.IsAdministrator;
-            string themeName = Settings.Theme == "dark" ? "深色" : (Settings.Theme == "system" ? "跟随系统" : "浅色");
-            MessageBox.Show(this,
-                string.Format("压缩包文件关联：已生效 {0}/24\n资源管理器右键菜单（7-zip.dll）：{1}\n主题：{2}\n当前权限：{3}",
-                    n, shell ? "已注册" : "未注册", themeName, admin ? "管理员" : "普通用户"),
-                "文件关联状态", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-
         private void MenuSettings_Click(object sender, RoutedEventArgs e)
         {
-            var win = new SettingsWindow { Owner = this };
-            win.ShowDialog();
-            RefreshFromSettings();
+            _settingsOpen = true;
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                long t0 = sw.ElapsedMilliseconds;
+                var win = new SettingsWindow();
+                long tCreate = sw.ElapsedMilliseconds;
+                win.Owner = this;
+                long tOwner = sw.ElapsedMilliseconds;
+                Logger.Info(string.Format("设置计时: 创建={0}ms 设置Owner={1}ms", tCreate - t0, tOwner - tCreate));
+                win.ShowDialog();
+                long tDialog = sw.ElapsedMilliseconds;
+                RefreshFromSettings();
+                Logger.Info(string.Format("设置计时: ShowDialog返回={0}ms RefreshFromSettings={1}ms 总计={2}ms",
+                    tDialog - tOwner, sw.ElapsedMilliseconds - tDialog, sw.ElapsedMilliseconds));
+            }
+            finally
+            {
+                _settingsOpen = false;
+            }
         }
 
         /// <summary>设置窗口修改后立即同步主窗口。</summary>
@@ -996,14 +1012,8 @@ namespace SimpleZip
 
         private void MenuAbout_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show(this,
-                "简单压缩 26.06（SimpleZip）\n\n" +
-                "基于 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展的 WPF Fluent 界面压缩软件。\n" +
-                "压缩/解压核心：7z.dll / 7z.exe\n" +
-                "右键菜单扩展：7-zip.dll\n" +
-                "界面框架：WPF (.NET Framework 4.6.2)\n\n" +
-                "授权：GNU LGPL v2.1+（详见 License.txt）",
-                "关于简单压缩", MessageBoxButton.OK, MessageBoxImage.Information);
+            var dlg = new AboutDialog { Owner = this };
+            dlg.ShowDialog();
         }
 
         // ================= 窗口控制 =================
@@ -1045,9 +1055,10 @@ namespace SimpleZip
             }
         }
 
-        private void TitleBar_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        private void TitleContextMenu_Opened(object sender, RoutedEventArgs e)
         {
-            try { SystemCommands.ShowSystemMenu(this, PointToScreen(e.GetPosition(this))); } catch { }
+            if (TitleWindowStateItem == null) return;
+            TitleWindowStateItem.Header = WindowState == WindowState.Maximized ? "还原" : "最大化";
         }
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)

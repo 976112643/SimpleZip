@@ -1,11 +1,12 @@
 using System;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace SimpleZip.Services
 {
     /// <summary>
-    /// 统一消息框入口：Shell 扩展/命令行没有主窗口时不能用 null 作为 MessageBox 的 owner，
-    /// 否则 WPF 会抛出 ArgumentNullException("window")；这里在无 owner 时改用无 owner 重载。
+    /// 统一主题消息框入口：无 owner（Shell 扩展/命令行/主窗口未就绪）时使用无 owner 的主题对话框，
+    /// 不再调用原生 MessageBox，所有窗口样式与主题保持一致。
     /// </summary>
     public static class UiDialogs
     {
@@ -18,7 +19,8 @@ namespace SimpleZip.Services
                 try
                 {
                     var app = Application.Current;
-                    if (app != null) w = app.MainWindow;
+                    if (app != null && app.MainWindow != null && app.MainWindow.IsLoaded && app.MainWindow.IsVisible)
+                        w = app.MainWindow;
                 }
                 catch { w = null; }
             }
@@ -26,21 +28,47 @@ namespace SimpleZip.Services
             {
                 try
                 {
-                    if (w.IsLoaded && w.IsVisible)
-                        return MessageBox.Show(w, message, caption, buttons, image);
+                    if (!w.IsLoaded || !w.IsVisible) w = null;
+                }
+                catch { w = null; }
+            }
+
+            Func<MessageBoxResult> show = () =>
+            {
+                try
+                {
+                    var dlg = new MessageDialog(caption, message, buttons, image);
+                    if (w != null)
+                    {
+                        dlg.Owner = w;
+                        dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                        dlg.ShowInTaskbar = false;
+                    }
+                    else
+                    {
+                        dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                        dlg.ShowInTaskbar = true;
+                    }
+                    dlg.ShowDialog();
+                    return dlg.Result;
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error("显示消息框失败（使用 owner）: " + caption, ex);
+                    Logger.Error("显示主题消息框失败: " + caption + " message=" + message, ex);
+                    return MessageBoxResult.None;
                 }
-            }
+            };
+
             try
             {
-                return MessageBox.Show(message, caption, buttons, image);
+                var app = Application.Current;
+                if (app != null && app.Dispatcher != null && !app.Dispatcher.CheckAccess())
+                    return (MessageBoxResult)app.Dispatcher.Invoke(show);
+                return show();
             }
             catch (Exception ex)
             {
-                Logger.Error("显示消息框失败（无 owner）: " + caption + " message=" + message, ex);
+                Logger.Error("显示主题消息框调度失败: " + caption, ex);
                 return MessageBoxResult.None;
             }
         }

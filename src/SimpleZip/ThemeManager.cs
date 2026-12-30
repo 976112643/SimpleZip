@@ -118,6 +118,8 @@ namespace SimpleZip
                     SetBrush("DangerBgBrush", "#CCFEF2F2");
                     SetBrush("DangerBorderBrush", "#CCFECACA");
                     SetBrush("DangerTextBrush", "#991B1B");
+                    SetBrush("WarningBgBrush", "#CCFFF2D5");
+                    SetBrush("WarningTextBrush", "#B45309");
                     SetBrush("WindowBtnHoverBrush", "#4DE9E9E9");
                 }
                 else
@@ -154,6 +156,8 @@ namespace SimpleZip
                     SetBrush("DangerBgBrush", "#FEF2F2");
                     SetBrush("DangerBorderBrush", "#FECACA");
                     SetBrush("DangerTextBrush", "#991B1B");
+                    SetBrush("WarningBgBrush", "#FFF4E5");
+                    SetBrush("WarningTextBrush", "#B45309");
                     SetBrush("WindowBtnHoverBrush", "#E9E9E9");
                 }
             }
@@ -195,6 +199,8 @@ namespace SimpleZip
                     SetBrush("DangerBgBrush", "#993A2020");
                     SetBrush("DangerBorderBrush", "#996B2E2E");
                     SetBrush("DangerTextBrush", "#FCA5A5");
+                    SetBrush("WarningBgBrush", "#4DFFB74D");
+                    SetBrush("WarningTextBrush", "#FBBF24");
                     SetBrush("WindowBtnHoverBrush", "#33FFFFFF");
                 }
                 else
@@ -231,6 +237,8 @@ namespace SimpleZip
                     SetBrush("DangerBgBrush", "#3A2020");
                     SetBrush("DangerBorderBrush", "#6B2E2E");
                     SetBrush("DangerTextBrush", "#FCA5A5");
+                    SetBrush("WarningBgBrush", "#4D3A2A10");
+                    SetBrush("WarningTextBrush", "#FBBF24");
                     SetBrush("WindowBtnHoverBrush", "#333333");
                 }
             }

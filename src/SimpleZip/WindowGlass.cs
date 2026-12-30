@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using SimpleZip.Services;
 using System;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -229,6 +230,7 @@ namespace SimpleZip
             {
                 try
                 {
+                    var sw = Stopwatch.StartNew();
                     IntPtr hwnd = new WindowInteropHelper(_window).Handle;
                     if (hwnd == IntPtr.Zero) return;
                     _source = HwndSource.FromHwnd(hwnd);
@@ -241,8 +243,16 @@ namespace SimpleZip
                             _hookAdded = true;
                         }
                     }
+                    long tHook = sw.ElapsedMilliseconds;
                     ApplyDwmAttributes(hwnd, ThemeManager.IsDark);
+                    long tDwm = sw.ElapsedMilliseconds;
                     ApplyMaterial(hwnd, ThemeManager.IsDark);
+                    long tMat = sw.ElapsedMilliseconds;
+                    if (_window is SettingsWindow)
+                    {
+                        Logger.Info(string.Format("设置计时: WindowGlass.SourceInitialized hook={0}ms dwm={1}ms material={2}ms",
+                            tHook, tDwm - tHook, tMat - tDwm));
+                    }
                 }
                 catch { }
             }

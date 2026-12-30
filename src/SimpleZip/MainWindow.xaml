@@ -78,7 +78,15 @@
             </Grid.RowDefinitions>
 
             <!-- 标题栏 -->
-            <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" MouseRightButtonUp="TitleBar_MouseRightButtonUp">
+            <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ContextMenu>
+                    <ContextMenu x:Name="TitleContextMenu" Opened="TitleContextMenu_Opened">
+                        <MenuItem x:Name="TitleWindowStateItem" Header="最大化" Click="MaxButton_Click" />
+                        <MenuItem Header="最小化" Click="MinButton_Click" />
+                        <Separator />
+                        <MenuItem Header="关闭" InputGestureText="Alt+F4" Click="CloseButton_Click" />
+                    </ContextMenu>
+                </Grid.ContextMenu>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -125,12 +133,8 @@
                         <MenuItem Header="下载" Click="MenuGoDownloads_Click" />
                         <MenuItem Header="此电脑" Click="MenuGoComputer_Click" />
                     </MenuItem>
-                    <MenuItem Header="工具(_T)" Style="{StaticResource MainMenuItemStyle}">
-                        <MenuItem Header="设置..." Click="MenuSettings_Click" FontWeight="SemiBold" />
-                        <Separator />
-                        <MenuItem Header="修复压缩包关联与右键菜单" Click="MenuRepairAssoc_Click" />
-                        <MenuItem Header="移除压缩包关联与右键菜单" Click="MenuRemoveAssoc_Click" />
-                        <MenuItem Header="文件关联状态" Click="MenuAssocStatus_Click" />
+                    <MenuItem Header="选项(_O)" Style="{StaticResource MainMenuItemStyle}">
+                        <MenuItem Header="设置" Click="MenuSettings_Click" FontWeight="SemiBold" />
                         <Separator />
                         <MenuItem x:Name="ThemeMenuItem" Header="主题">
                             <MenuItem x:Name="ThemeLightItem" Header="浅色" Click="Theme_Click" Tag="light" />
@@ -258,9 +262,26 @@
                                   ItemContainerStyle="{StaticResource FileRowStyle}"
                                   SelectionMode="Extended" SelectionChanged="FileListView_SelectionChanged"
                                   MouseDoubleClick="FileListView_MouseDoubleClick" KeyDown="FileListView_KeyDown"
+                                  PreviewMouseRightButtonDown="FileListView_PreviewMouseRightButtonDown"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                   ScrollViewer.VerticalScrollBarVisibility="Auto"
                                   VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
+                            <ListView.ContextMenu>
+                                <ContextMenu Opened="FileListContextMenu_Opened">
+                                    <MenuItem x:Name="CtxOpenItem" Header="打开" Click="FileListCtxOpen_Click" FontWeight="SemiBold" />
+                                    <Separator />
+                                    <MenuItem x:Name="CtxExtractItem" Header="解压到..." Click="ExtractButton_Click" />
+                                    <MenuItem x:Name="CtxTestItem" Header="测试压缩包" Click="TestButton_Click" />
+                                    <MenuItem x:Name="CtxCompressItem" Header="添加到压缩文件..." Click="AddButton_Click" />
+                                    <Separator />
+                                    <MenuItem x:Name="CtxCopyItem" Header="复制到..." Click="CopyButton_Click" />
+                                    <MenuItem x:Name="CtxMoveItem" Header="移动到..." Click="MoveButton_Click" />
+                                    <MenuItem x:Name="CtxDeleteItem" Header="删除" Click="DeleteButton_Click" />
+                                    <Separator />
+                                    <MenuItem x:Name="CtxInfoItem" Header="信息" Click="InfoButton_Click" />
+                                    <MenuItem Header="刷新" InputGestureText="F5" Click="RefreshButton_Click" />
+                                </ContextMenu>
+                            </ListView.ContextMenu>
                             <ListView.View>
                                 <GridView AllowsColumnReorder="False" ColumnHeaderContainerStyle="{StaticResource ListHeaderStyle}">
                                     <GridViewColumn Header="名称" Width="460">

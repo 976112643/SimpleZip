@@ -167,13 +167,13 @@ namespace SimpleZip
         {
             if (_archives.Count == 0)
             {
-                MessageBox.Show(this, "没有可解压的压缩包。", "解压到指定文件夹", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "没有可解压的压缩包。", "解压到指定文件夹", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             string target = TargetBox.Text.Trim().Trim('"');
             if (string.IsNullOrEmpty(target))
             {
-                MessageBox.Show(this, "请输入解压目标文件夹。", "解压到指定文件夹", MessageBoxButton.OK, MessageBoxImage.Information);
+                UiDialogs.Show(this, "请输入解压目标文件夹。", "解压到指定文件夹", MessageBoxButton.OK, MessageBoxImage.Information);
                 TargetBox.Focus();
                 return;
             }
@@ -186,7 +186,7 @@ namespace SimpleZip
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "无法创建目标文件夹：\n" + ex.Message, "解压到指定文件夹", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "无法创建目标文件夹：\n" + ex.Message, "解压到指定文件夹", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             string pwd = ShowPasswordCheck.IsChecked == true ? PasswordVisibleBox.Text : PasswordBox.Password;
@@ -211,7 +211,7 @@ namespace SimpleZip
 
         private void HelpButton_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show(this,
+            UiDialogs.Show(this,
                 "选择目标文件夹与覆盖策略后点击“确定”。\n\n" +
                 "· 覆盖前询问：仅在目标位置已有同名文件时询问\n" +
                 "· 自动重命名：保留现有文件，为冲突文件追加序号\n" +

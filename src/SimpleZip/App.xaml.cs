@@ -69,6 +69,9 @@ namespace SimpleZip
                         if (args.Length > 1) Settings.Theme = args[1];
                         Shutdown(0);
                         return;
+                    case "--bench-settings":
+                        Dispatcher.BeginInvoke(new Action(RunSettingsBench), DispatcherPriority.ApplicationIdle);
+                        return;
                     case "--self-test":
                         Dispatcher.BeginInvoke(new Action(() =>
                         {
@@ -177,6 +180,64 @@ namespace SimpleZip
             MainWindow = win;
             win.Show();
             WindowActivation.Attach(win);
+        }
+
+        /// <summary>离屏基准：不激活、不抢焦点，仅测量设置窗口构造与首帧渲染。</summary>
+        private void RunSettingsBench()
+        {
+            WindowActivation.SuppressActivation = true;
+            var sw = Stopwatch.StartNew();
+            int iter = 0;
+            Logger.Info("设置基准: 开始");
+            var guard = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            guard.Tick += (s, e) =>
+            {
+                guard.Stop();
+                Logger.Info("设置基准: 超时 +" + sw.ElapsedMilliseconds + "ms");
+                Shutdown(2);
+            };
+            guard.Start();
+            Action next = null;
+            next = () =>
+            {
+                iter++;
+                long t0 = sw.ElapsedMilliseconds;
+                var win = new SettingsWindow();
+                Logger.Info("设置基准: 第" + iter + "次 构造返回 +" + (sw.ElapsedMilliseconds - t0) + "ms");
+                win.WindowStartupLocation = WindowStartupLocation.Manual;
+                win.Left = -32000;
+                win.Top = -32000;
+                win.ShowInTaskbar = false;
+                win.ShowActivated = false;
+                win.ContentRendered += (s, e) =>
+                {
+                    Logger.Info("设置基准: 第" + iter + "次 ContentRendered +" + (sw.ElapsedMilliseconds - t0) + "ms");
+                    var done = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+                    done.Tick += (s2, e2) =>
+                    {
+                        done.Stop();
+                        win.Close();
+                        Logger.Info("设置基准: 第" + iter + "次 完成 +" + (sw.ElapsedMilliseconds - t0) + "ms");
+                        if (iter < 3) Dispatcher.BeginInvoke(next, DispatcherPriority.ApplicationIdle);
+                        else
+                        {
+                            try
+                            {
+                                var md = new MessageDialog("测试", "测试", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                                var ad = new AboutDialog();
+                                Logger.Info("设置基准: 组件构造 OK");
+                            }
+                            catch (Exception ex) { Logger.Error("设置基准: 组件构造失败", ex); }
+                            guard.Stop();
+                            Shutdown(0);
+                        }
+                    };
+                    done.Start();
+                };
+                win.Show();
+                Logger.Info("设置基准: 第" + iter + "次 Show 返回 +" + (sw.ElapsedMilliseconds - t0) + "ms");
+            };
+            next();
         }
 
         private void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

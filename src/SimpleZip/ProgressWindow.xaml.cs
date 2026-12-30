@@ -253,7 +253,7 @@ namespace SimpleZip
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "无法打开文件夹：" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UiDialogs.Show(this, "无法打开文件夹：" + ex.Message, "简单压缩", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
