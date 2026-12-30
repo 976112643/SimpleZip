@@ -10,8 +10,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `SimpleZip-Setup-2026.12.30.4.exe` | 安装器（Inno Setup，安装即用） |
-| `SimpleZip-2026.12.30.4-win64.zip` | 便携版压缩包（解压即用） |
+| `SimpleZip-Setup-2026.12.30.5.exe` | 安装器（Inno Setup，安装即用） |
+| `SimpleZip-2026.12.30.5-win64.zip` | 便携版压缩包（解压即用） |
 | `SimpleZip/` | 便携版展开目录（安装器暂存内容） |
 | `SHA256SUMS.txt` | 以上产物与各发布文件的 SHA-256 校验值 |
 
@@ -88,7 +88,7 @@ Inno Setup、稀疏 MSIX `Identity Version`、安装包/便携包文件名与本
   关于页显示版本、引擎、框架、许可、运行日志路径并提供“打开日志目录”。设置打开耗时记录分段日志；主窗口空闲时离屏预热
   设置窗口（不激活、不抢焦点），关联状态在后台线程查询后回填，避免首帧阻塞；不随应用启动自动检查更新。
 - 检查更新与发布：`Services\UpdateService.cs` 使用 .NET 自带 `HttpClient`（TLS 1.2）+ 自带 JSON 解析，不引第三方包；
-  查询 Gitee `id0911/simple-zip` 与 GitHub `976112643/SimpleZip` 的 latest release，按 `YYYY.MM.DD.N` 四段版本比较
+  查询 Gitee `id0911/SimpleZip` 与 GitHub `976112643/SimpleZip` 的 latest release，按 `YYYY.MM.DD.N` 四段版本比较
   （兼容 `v` 前缀与旧 `YYYYMMDD-N`、忽略旧 `26.06`），仅接受白名单 https 的 `SimpleZip-Setup-*.exe` 资产；
   下载到 `%TEMP%\SimpleZip-Update\`，先写 `.part` 再重命名、取消/失败清理临时文件、进度节流；
   若发行版带 `SHA256SUMS.txt` 则校验 Setup 的 SHA256，不匹配删除并报错，无校验文件时提示未校验但仍可确认安装；
@@ -124,7 +124,7 @@ Inno Setup、稀疏 MSIX `Identity Version`、安装包/便携包文件名与本
 
 更新入口：主窗口“帮助 → 检查更新...”、设置 → “检查更新”页、关于页的“检查更新”按钮。程序启动时不自动检查，只有进入“检查更新”页时后台请求。
 
-- 更新源：Gitee `https://gitee.com/api/v5/repos/id0911/simple-zip/releases/latest` 与 GitHub `https://api.github.com/repos/976112643/SimpleZip/releases/latest`（带 `User-Agent: SimpleZip/<版本>`）；解析 `tag_name/name/html_url/body/assets`，筛选 `SimpleZip-Setup-*.exe` 与 `SHA256SUMS.txt`，忽略 portable zip；下载 URL 必须为 https 且主机在 GitHub/Gitee 资源白名单内。
+- 更新源：Gitee `https://gitee.com/api/v5/repos/id0911/SimpleZip/releases/latest` 与 GitHub `https://api.github.com/repos/976112643/SimpleZip/releases/latest`（带 `User-Agent: SimpleZip/<版本>`）；解析 `tag_name/name/html_url/body/assets`，筛选 `SimpleZip-Setup-*.exe` 与 `SHA256SUMS.txt`，忽略 portable zip；下载 URL 必须为 https 且主机在 GitHub/Gitee 资源白名单内。
 - 版本规则：沿用 `YYYY.MM.DD.N`（兼容 `v` 前缀与旧 `YYYYMMDD-N`，忽略旧 `26.06`）；只有严格大于当前版本才算更新；同版本优先选择带安装包直链的候选；任一源可用且无更新即视为已是最新；两源均 404 显示“暂无发行版”。
 - 下载与安装：保存到 `%TEMP%\SimpleZip-Update\`，先写 `.part` 后重命名，取消/失败自动清理 `.part`；若有 `SHA256SUMS.txt` 则校验 Setup 的 SHA256，不匹配会删除并报错，无校验文件时提示未校验但允许用户确认后安装；下载完成可“安装更新”（启动安装程序并退出当前实例）或“打开所在文件夹”；日志以 `[Update]` 标记记录来源、选中版本、下载、校验与错误。
 - 发布脚本：`scripts\publish-release.ps1`（不修改/删除历史 release 文件，token 只从环境变量读取，不落盘、不打印）：

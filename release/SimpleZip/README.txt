@@ -1,4 +1,4 @@
-简单压缩 2026.12.30.4（SimpleZip，WPF 版）
+简单压缩 2026.12.30.5（SimpleZip，WPF 版）
 ====================================
 
 基于 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展的 Windows 压缩软件。
@@ -15,7 +15,7 @@
 
 安装
 ----
-推荐使用安装程序 SimpleZip-Setup-2026.12.30.4.exe：
+推荐使用安装程序 SimpleZip-Setup-2026.12.30.5.exe：
 
 1. 双击运行安装程序，确认 UAC 提权后自动安装到 C:\Program Files\SimpleZip，
    无许可页、目录选择页、开始菜单组页、选项页、欢迎页、就绪页、占用提示页与完成页，
@@ -52,7 +52,7 @@
    - 开始菜单“修复压缩包关联与右键菜单”（会请求管理员权限）
    - 命令行（管理员）：SimpleZip.exe --register-assoc（完成后自动重启资源管理器）
 
-也可直接解压便携版 SimpleZip-2026.12.30.4-win64.zip 后运行 SimpleZip.exe；
+也可直接解压便携版 SimpleZip-2026.12.30.5-win64.zip 后运行 SimpleZip.exe；
 便携版需要手动以管理员身份运行一次 SimpleZip.exe --register-assoc 以启用
 资源管理器右键菜单和文件关联。
 
@@ -183,7 +183,7 @@ SimpleZip.exe "<文件夹路径>"           启动主窗口并打开该文件夹
   · 程序不会在启动时自动检查，仅进入“检查更新”页时后台请求，离开/关闭窗口会取消请求并清理 .part 临时文件
 
 更新源与规则：
-  · 查询 Gitee（id0911/simple-zip）与 GitHub（976112643/SimpleZip）的 latest release API
+  · 查询 Gitee（id0911/SimpleZip）与 GitHub（976112643/SimpleZip）的 latest release API
   · 版本号格式 YYYY.MM.DD.N（兼容 v 前缀与旧 YYYYMMDD-N；忽略旧 26.06）；只有严格大于当前版本才算更新
   · 仅选择 SimpleZip-Setup-*.exe 安装包资产（忽略便携 zip）；下载地址必须为 https 且命中 GitHub/Gitee 白名单
   · 下载保存到 %TEMP%\SimpleZip-Update\，先写入 .part 再重命名；取消/失败自动清理 .part
@@ -205,7 +205,7 @@ SimpleZip.exe "<文件夹路径>"           启动主窗口并打开该文件夹
        gh release create vYYYY.MM.DD.N --repo 976112643/SimpleZip --title "SimpleZip YYYY.MM.DD.N" --notes-file docs\Release-README.txt release\SimpleZip-Setup-YYYY.MM.DD.N.exe release\SimpleZip-YYYY.MM.DD.N-win64.zip release\SHA256SUMS.txt
   4. Gitee 发布：设置环境变量 GITEE_TOKEN（需要 projects 权限，不落盘、不打印）后重新运行脚本，
      自动调用 Gitee OpenAPI 创建 Release 并 attach_files 上传三个资产；未设置 token 时打印 Gitee 手动创建 Release
-     与上传资产步骤（仓库 https://gitee.com/id0911/simple-zip/releases）。
+     与上传资产步骤（仓库 https://gitee.com/id0911/SimpleZip/releases）。
   5. 发布后用“帮助 -> 检查更新...”验证新版本可被两个源查询到；发行说明取自 docs\Release-README.txt。
   · 发布脚本不会修改或删除历史 release 文件；token 只从环境变量读取，不会写入仓库或日志。
 

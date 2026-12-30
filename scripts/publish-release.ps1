@@ -25,7 +25,7 @@ $rel = Join-Path $root 'release'
 $statePath = Join-Path $rel 'version-state.json'
 $utf8 = New-Object Text.UTF8Encoding($false)
 $githubRepo = '976112643/SimpleZip'
-$giteeRepo = 'id0911/simple-zip'
+$giteeRepo = 'id0911/SimpleZip'
 
 function Write-PendingBlock {
     param([string]$Title, [string[]]$Lines)
@@ -248,19 +248,25 @@ if ($SkipTag) {
         }
     }
     if (-not $SkipPushTag) {
-        $remote = $null
-        try { $remote = & git -C $root remote get-url origin 2>$null } catch { }
-        if (-not $remote) {
-            Write-PendingBlock '推送标签' @("仓库未配置 origin 远程；配置后执行：git push origin refs/tags/$tag")
+        $remoteNames = @()
+        try { $remoteNames = @(& git -C $root remote 2>$null) } catch { }
+        $pushRemotes = @()
+        foreach ($candidate in @('gitee', 'github', 'origin')) {
+            if ($remoteNames -contains $candidate) { $pushRemotes += $candidate }
+        }
+        if ($pushRemotes.Count -eq 0) {
+            Write-PendingBlock '推送标签' @("仓库未配置 gitee/github/origin 远程；配置后执行：git push gitee refs/tags/$tag、git push github refs/tags/$tag")
         } elseif ($DryRun) {
-            Write-Host "[DryRun][Tag] 将执行：git push origin refs/tags/$tag"
+            foreach ($r in $pushRemotes) { Write-Host "[DryRun][Tag] 将执行：git push $r refs/tags/$tag" }
         } else {
-            try {
-                & git -C $root push origin "refs/tags/$tag"
-                if ($LASTEXITCODE -eq 0) { Write-Host "[Tag] 已推送到 origin：$tag" }
-                else { Write-Warning "[Tag] 推送失败，请手动执行：git push origin refs/tags/$tag" }
-            } catch {
-                Write-Warning "[Tag] 推送失败，请手动执行：git push origin refs/tags/$tag（$($_.Exception.Message)）"
+            foreach ($r in $pushRemotes) {
+                try {
+                    & git -C $root push $r "refs/tags/$tag"
+                    if ($LASTEXITCODE -eq 0) { Write-Host "[Tag] 已推送到 $r：$tag" }
+                    else { Write-Warning "[Tag] 推送到 $r 失败，请手动执行：git push $r refs/tags/$tag" }
+                } catch {
+                    Write-Warning "[Tag] 推送到 $r 失败，请手动执行：git push $r refs/tags/$tag（$($_.Exception.Message)）"
+                }
             }
         }
     }

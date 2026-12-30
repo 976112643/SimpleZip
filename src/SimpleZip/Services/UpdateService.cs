@@ -172,9 +172,9 @@ namespace SimpleZip.Services
     /// </summary>
     public static class UpdateService
     {
-        public const string GiteeApiUrl = "https://gitee.com/api/v5/repos/id0911/simple-zip/releases/latest";
+        public const string GiteeApiUrl = "https://gitee.com/api/v5/repos/id0911/SimpleZip/releases/latest";
         public const string GitHubApiUrl = "https://api.github.com/repos/976112643/SimpleZip/releases/latest";
-        public const string GiteeReleasesPage = "https://gitee.com/id0911/simple-zip/releases";
+        public const string GiteeReleasesPage = "https://gitee.com/id0911/SimpleZip/releases";
         public const string GitHubReleasesPage = "https://github.com/976112643/SimpleZip/releases";
         public const string UpdateFolderName = "SimpleZip-Update";
         public const long MinInstallerSizeBytes = 512 * 1024;
@@ -1071,7 +1071,7 @@ namespace SimpleZip.Services
             });
             test("JSON 解析：Gitee 样例（download_url）", () =>
             {
-                string json = "{\"tag_name\":\"2026.12.30.4\",\"name\":\"SimpleZip 2026.12.30.4\",\"html_url\":\"https://gitee.com/id0911/simple-zip/releases/tag/v2026.12.30.4\",\"body\":\"Gitee 发行说明\",\"assets\":[{\"name\":\"SimpleZip-Setup-2026.12.30.4.exe\",\"download_url\":\"https://gitee.com/id0911/simple-zip/releases/download/v2026.12.30.4/SimpleZip-Setup-2026.12.30.4.exe\",\"size\":3200000},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://gitee.com/id0911/simple-zip/releases/download/v2026.12.30.4/SHA256SUMS.txt\",\"size\":200}]}";
+                string json = "{\"tag_name\":\"2026.12.30.4\",\"name\":\"SimpleZip 2026.12.30.4\",\"html_url\":\"https://gitee.com/id0911/SimpleZip/releases/tag/v2026.12.30.4\",\"body\":\"Gitee 发行说明\",\"assets\":[{\"name\":\"SimpleZip-Setup-2026.12.30.4.exe\",\"download_url\":\"https://gitee.com/id0911/SimpleZip/releases/download/v2026.12.30.4/SimpleZip-Setup-2026.12.30.4.exe\",\"size\":3200000},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://gitee.com/id0911/SimpleZip/releases/download/v2026.12.30.4/SHA256SUMS.txt\",\"size\":200}]}";
                 UpdateCandidate c;
                 string err;
                 Assert(TryParseReleaseJson(json, UpdateSource.Gitee, out c, out err), "Gitee JSON 解析失败: " + err);
@@ -1090,7 +1090,7 @@ namespace SimpleZip.Services
             });
             test("选择最佳候选：版本优先，同版本优先带安装包直链，其次 GitHub", () =>
             {
-                UpdateCandidate g1 = new UpdateCandidate { Source = UpdateSource.Gitee, Version = new AppVersion(2026, 12, 30, 4), Installer = new UpdateAsset { Name = "SimpleZip-Setup-2026.12.30.4.exe", Url = "https://gitee.com/id0911/simple-zip/releases/download/x.exe" } };
+                UpdateCandidate g1 = new UpdateCandidate { Source = UpdateSource.Gitee, Version = new AppVersion(2026, 12, 30, 4), Installer = new UpdateAsset { Name = "SimpleZip-Setup-2026.12.30.4.exe", Url = "https://gitee.com/id0911/SimpleZip/releases/download/x.exe" } };
                 UpdateCandidate gh1 = new UpdateCandidate { Source = UpdateSource.GitHub, Version = new AppVersion(2026, 12, 30, 4) };
                 Assert(SelectBestCandidate(g1, gh1) == g1, "同版本应优先有安装包直链的候选");
                 UpdateCandidate g2 = new UpdateCandidate { Source = UpdateSource.Gitee, Version = new AppVersion(2026, 12, 30, 4), Installer = g1.Installer };
@@ -1113,7 +1113,7 @@ namespace SimpleZip.Services
             {
                 Assert(IsAllowedUrl("https://github.com/976112643/SimpleZip/releases/download/v1/SimpleZip-Setup-1.exe"), "GitHub https 应允许");
                 Assert(IsAllowedUrl("https://objects.githubusercontent.com/file"), "GitHub CDN 应允许");
-                Assert(IsAllowedUrl("https://gitee.com/id0911/simple-zip/releases/download/v1/x.exe"), "Gitee https 应允许");
+                Assert(IsAllowedUrl("https://gitee.com/id0911/SimpleZip/releases/download/v1/x.exe"), "Gitee https 应允许");
                 Assert(!IsAllowedUrl("http://github.com/976112643/SimpleZip/releases/download/v1/x.exe"), "http 应拒绝");
                 Assert(!IsAllowedUrl("https://evil.example.com/SimpleZip-Setup-1.exe"), "非白名单主机应拒绝");
                 Assert(!IsAllowedUrl("https://github.com.evil.example/SimpleZip-Setup-1.exe"), "仿冒主机应拒绝");
