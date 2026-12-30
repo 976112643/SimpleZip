@@ -1,7 +1,7 @@
 # 简单压缩（SimpleZip）
 
 面向 Windows 10/11 x64 的压缩软件，WPF（.NET Framework 4.6.2）原生界面，
-内置 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展（`7-zip.dll`）。
+内置 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展（`7-zip.dll`），并通过独立 64 位 `SimpleZipModernMenu.dll` + 稀疏 MSIX 提供 Win11 现代右键菜单。
 界面采用 Win11 Fluent 2 风格与冷青强调色，默认简体中文，支持浅色、深色与跟随系统主题，压缩包使用默认图标。
 
 ## 交付产物
@@ -17,16 +17,21 @@
 
 安装器使用极简流程：双击 → UAC → 进度 → 完成（无许可页、目录选择页、开始菜单组页、
 选项页、欢迎页、就绪页、占用提示页与完成页），固定安装到 `C:\Program Files\SimpleZip`。安装时自动：
-- 写入 24 个压缩包扩展名关联与 `7-zip.dll` 原生 Shell 扩展（HKLM 64 位）；
+- 写入 24 个压缩包扩展名关联与 `7-zip.dll` 原生 Shell 扩展（HKLM 64 位，经典菜单保持不变）；
+- 注册 Win11 现代右键菜单：导入 `SimpleZipSparse.cer` 自签名代码签名证书（CN=SimpleZip）到本机
+  “受信任的根证书颁发机构 / 受信任人”，并以原用户身份注册稀疏 MSIX（`SimpleZipSparse.msix`，
+  `AllowExternalContent` 指向 `C:\Program Files\SimpleZip`）；一级只显示一个“简单压缩”应用分组，
+  动态提供“用简单压缩打开 / 解压到当前文件夹 / 解压到… / 添加到压缩包… / 压缩为 ZIP”；
+  Win10 19041+ 可完成包注册但仍使用经典菜单，Win11 显示现代菜单，Win11 “显示更多选项”继续可用经典菜单；
 - 清理 `HKCU\Software\Classes` 下旧的同名用户级覆盖注册（避免遮蔽 HKLM）；
 - 注册后校验 Shell 扩展注册，并以原用户身份重启资源管理器使右键菜单立即生效；
-  复制前自动静默结束资源管理器释放 `7-zip.dll`，不显示“应用程序正在使用文件”占用提示页，
-  安装完成后自动恢复资源管理器，`restartreplace` 作为极端占用场景的兜底；
+  复制前仅静默结束资源管理器释放 `7-zip.dll`，不强制结束正在运行的 `SimpleZip.exe`，
+  `SimpleZip.exe` / `7-zip.dll` / `SimpleZipModernMenu.dll` 使用 `restartreplace` 兜底占用情况；
 - 调用 .NET NGen 预编译 `SimpleZip.exe` 本机映像，减少首次启动 JIT 耗时；
 - 写入默认偏好（`HKCU\Software\SimpleZip\Theme = light`，已有不覆盖）；
 - 创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）；
 - 注册失败时给出明确中文提示与修复命令。
-- 卸载时清理 24 个扩展名关联、`7-zip.dll` Shell 扩展注册与程序文件；
+- 卸载时清理 Win11 稀疏包与证书信任、24 个扩展名关联、`7-zip.dll` Shell 扩展注册与程序文件；
   并询问是否保留用户偏好（静默卸载默认保留）。
 
 ## 功能
@@ -108,16 +113,20 @@
 
 ## 从源码构建
 
-依赖：.NET SDK（Build 使用 `net462` 引用程序集包）、Inno Setup 6（`ISCC.exe`）。
+依赖：.NET SDK（Build 使用 `net462` 引用程序集包）、Visual Studio C++ x64 工具链（编译
+`SimpleZipModernMenu.dll`）、Windows SDK（`makeappx.exe` / `signtool.exe`）、Inno Setup 6（`ISCC.exe`）。
 NuGet 全局缓存目录由 `NuGet.config` 指向 `E:\nuget-cache`。
 
 ```powershell
 pwsh -File scripts\build.ps1
 ```
 
-脚本执行：还原与编译 WPF 工程 → 整理 `release\SimpleZip`（程序、`7z.exe`、
-`7z.dll`、`7-zip.dll`、`Lang`、`icons`、许可与 README）→ 生成便携 zip → 编译安装器 →
-生成 `release\SHA256SUMS.txt`。可选参数：`-NoInstaller`、`-SkipBuild`。
+脚本执行：还原与编译 WPF 工程 → 编译 `SimpleZipModernMenu.dll` → 整理 `release\SimpleZip`（程序、
+`7z.exe`、`7z.dll`、`7-zip.dll`、`SimpleZipModernMenu.dll`、`modern-menu.ps1`、`Lang`、`icons`、许可与 README）
+→ 用 `install\sparse\AppxManifest.xml` 打包并签名稀疏 MSIX（`SimpleZipSparse.msix` / `.cer`）
+→ 生成便携 zip → 编译安装器 → 生成 `release\SHA256SUMS.txt`。可选参数：`-NoInstaller`、`-SkipBuild`。
+自签名代码签名证书保存在 `install\SimpleZipSparse.pfx`（密码 `SimpleZipSparse!2026`，仅本地自签用途），
+公开证书 `install\SimpleZipSparse.cer` 随安装包分发并由安装器导入信任。
 
 ### 回归测试
 
@@ -146,9 +155,12 @@ pwsh -NoProfile -File scripts\regression.ps1
 ```
 src\SimpleZip\         WPF 工程（界面、对话框、服务、资源）
   Services\            7z 引擎调用、任务进度、Shell 扩展参数解析、关联与图标、设置
+src\SimpleZipModernMenu\ 独立 64 位 IExplorerCommand COM DLL（Win11 现代右键菜单，不修改经典 7-zip.dll）
 engine\                7z.exe / 7z.dll / 7-zip.dll
 install\SimpleZip.iss  Inno Setup 安装脚本
-scripts\               build.ps1 / install.ps1 / regression.ps1（交付前必跑端到端回归）
+install\sparse\        稀疏 MSIX 清单与 logo 资源（comServer + windows.fileExplorerContextMenus）
+install\SimpleZipSparse.pfx / .cer  自签名代码签名证书（CN=SimpleZip）
+scripts\               build.ps1 / install.ps1 / build-modern-menu.ps1 / build-sparse.ps1 / modern-menu.ps1 / regression.ps1
 scripts\tools\         ShellExtTest.cpp（真实 Shell 扩展上下文菜单调用工具）
 tools\                 make_icons.py（由 app.ico 生成菜单位图与 Shell 图标资源）
 assets\                应用图标、语言文件、许可文本

@@ -10,6 +10,8 @@
 - Windows 10 / Windows 11（x64）
 - .NET Framework 4.6.2 或更高版本（Windows 10/11 系统自带，无需额外安装）
 - 安装文件关联与资源管理器右键菜单需要管理员权限
+- Windows 11 现代右键菜单依赖稀疏 MSIX 包及自签名证书信任（安装器自动注册，详见下文）；
+  Windows 10 使用经典右键菜单（19041+ 也会注册稀疏包，但现代菜单仅在 Win11 显示）
 
 安装
 ----
@@ -23,8 +25,16 @@
    清理 HKCU\Software\Classes 下旧的同名覆盖注册；复制前静默结束资源管理器释放
    7-zip.dll，注册成功后自动重启资源管理器，右键菜单、多选压缩与压缩包双击关联
    立即可用，无需手动运行命令，也不会弹出应用程序占用提示页。
+   安装器不会强制结束正在运行的 SimpleZip.exe，占用时由 restartreplace / 重启兜底。
    安装完成后会调用 .NET NGen 预编译本机映像，减少首次启动的 JIT 延迟。
    在 Windows 10/11 资源管理器中，“简单压缩”父项及子菜单项均显示彩书图标。
+2.1 Windows 11 现代右键菜单：安装器额外注册稀疏 MSIX 包 SimpleZipSparse.msix
+   （清单声明 comServer/CLSID 与 windows.fileExplorerContextMenus，外部安装目录
+   C:\Program Files\SimpleZip，uap10:AllowExternalContent=true），并将自签名代码签名
+   证书 SimpleZipSparse.cer（CN=SimpleZip）导入本机“受信任的根证书颁发机构”和“受信任人”。
+   Win11 资源管理器一级只显示“简单压缩”一个应用分组，内部按选中项动态显示：
+   用简单压缩打开 / 解压到当前文件夹 / 解压到… / 添加到压缩包… / 压缩为 ZIP。
+   经典 7-zip.dll 扩展保持不变，Win11“显示更多选项”与 Win10 继续使用经典菜单。
 3. 安装器自动创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）。
 4. 安装器会写入默认主题：HKCU\Software\SimpleZip\Theme = light（字符串）；
    已有用户设置不覆盖。
@@ -41,6 +51,7 @@
 ----
 通过“设置 -> 应用 -> 已安装的应用 -> 简单压缩”或开始菜单卸载快捷方式卸载。
 卸载会自动清理：
+- Win11 现代右键菜单稀疏包 SimpleZip.ModernMenu 与 SimpleZipSparse.cer 的证书信任条目
 - 24 个压缩包扩展名的 7-Zip.<ext> ProgID 与默认关联
 - 7-zip.dll 原生 Shell 扩展的 CLSID、Approved 与 ContextMenuHandlers 注册
 - 安装目录中的程序文件
@@ -53,7 +64,11 @@ SimpleZip.exe                         主程序（WPF 界面）
 SimpleZip.exe.config                  .NET Framework 启动配置
 7z.dll                                7-Zip 26.06 编解码引擎
 7z.exe                                7-Zip 命令行引擎（压缩/解压/测试任务）
-7-zip.dll                             原生资源管理器 Shell 扩展
+7-zip.dll                             原生资源管理器 Shell 扩展（经典右键菜单 / “显示更多选项”）
+SimpleZipModernMenu.dll               64 位原生 IExplorerCommand COM 服务器（Win11 现代右键菜单）
+SimpleZipSparse.msix                  稀疏 MSIX 包清单（引用外部安装目录）
+SimpleZipSparse.cer                   自签名代码签名公开证书（CN=SimpleZip）
+modern-menu.ps1                       稀疏包注册/移除/诊断脚本（安装器调用）
 Lang\zh-cn.txt                        简体中文语言文件
 icons\style1.ico                      默认压缩包图标
 License.txt                           7-Zip LGPL 许可文本
@@ -145,6 +160,13 @@ SimpleZip.exe "<压缩包路径>"           启动主窗口并打开该压缩包
 SimpleZip.exe "<文件夹路径>"           启动主窗口并打开该文件夹
 非管理员执行需要管理员权限的命令时，程序会自动请求 UAC 提权；
 如果取消 UAC 或无法提权，会给出明确提示。
+
+Win11 现代菜单诊断（PowerShell）：
+  powershell -ExecutionPolicy Bypass -File modern-menu.ps1 -Action Status
+    查询稀疏包注册状态（Status=Ok 表示已注册）
+  powershell -ExecutionPolicy Bypass -File modern-menu.ps1 -Action Register -Package "C:\Program Files\SimpleZip\SimpleZipSparse.msix" -ExternalLocation "C:\Program Files\SimpleZip"
+    手动重新注册现代菜单（需先导入 SimpleZipSparse.cer 信任）
+  日志写入 %LOCALAPPDATA%\SimpleZip\logs\simplezip.log（SparseMenu / ModernMenu 标记）。
 
 Shell 扩展兼容参数
 ------------------

@@ -26,9 +26,21 @@ if (-not $SkipBuild) {
 
 if (-not (Test-Path (Join-Path $bin 'SimpleZip.exe'))) { throw "未找到构建输出：$bin\SimpleZip.exe" }
 
+# ---- Win11 现代右键菜单原生 COM DLL ----
+& pwsh -NoProfile -File (Join-Path $root 'scripts\build-modern-menu.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'SimpleZipModernMenu.dll 编译失败' }
+$modernDll = Join-Path $root 'src\SimpleZipModernMenu\bin\SimpleZipModernMenu.dll'
+if (-not (Test-Path -LiteralPath $modernDll)) { throw "未找到现代菜单 DLL：$modernDll" }
+
 # ---- 整理 release\SimpleZip ----
 New-Item -ItemType Directory -Force -Path $rel | Out-Null
-if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+if (Test-Path $stage) {
+    try { Remove-Item -Recurse -Force $stage -ErrorAction Stop }
+    catch {
+        # 若有旧实例以该目录为工作目录，目录本身无法删除，但可清空其中文件后复用
+        Get-ChildItem -LiteralPath $stage -Force | Remove-Item -Recurse -Force -ErrorAction Stop
+    }
+}
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
 $copies = @(
@@ -47,6 +59,14 @@ foreach ($c in $copies) {
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'Lang'), (Join-Path $stage 'icons') | Out-Null
 Copy-Item (Join-Path $root 'assets\lang\zh-cn.txt') (Join-Path $stage 'Lang\zh-cn.txt') -Force
 Copy-Item (Join-Path $root 'assets\icons\style1.ico') (Join-Path $stage 'icons\style1.ico') -Force
+Copy-Item -LiteralPath $modernDll -Destination (Join-Path $stage 'SimpleZipModernMenu.dll') -Force
+Copy-Item -LiteralPath (Join-Path $root 'scripts\modern-menu.ps1') -Destination (Join-Path $stage 'modern-menu.ps1') -Force
+
+# ---- 稀疏 MSIX（Win11 现代右键菜单） ----
+& pwsh -NoProfile -File (Join-Path $root 'scripts\build-sparse.ps1')
+if ($LASTEXITCODE -ne 0) { throw '稀疏 MSIX 打包/签名失败' }
+if (-not (Test-Path (Join-Path $stage 'SimpleZipSparse.msix'))) { throw '未生成 SimpleZipSparse.msix' }
+if (-not (Test-Path (Join-Path $stage 'SimpleZipSparse.cer'))) { throw '未生成 SimpleZipSparse.cer' }
 
 # ---- 便携 zip ----
 $zipPath = Join-Path $rel 'SimpleZip-26.06-win64.zip'

@@ -42,8 +42,8 @@ VersionInfoVersion=26.06.0.0
 VersionInfoDescription=简单压缩 26.06 安装程序
 VersionInfoProductName=简单压缩
 VersionInfoProductVersion=26.06.0.0
-; 不使用 Restart Manager 占用提示页：复制前静默结束 Explorer 释放 7-zip.dll，
-; 安装完成后由脚本自动重启 Explorer；restartreplace 仅作为极端占用情况下的兜底。
+; 不使用 Restart Manager 占用提示页：复制前仅静默重启 Explorer 释放 7-zip.dll；
+; SimpleZip.exe / SimpleZipModernMenu.dll 不强制结束用户进程，使用 restartreplace 兜底占用情况。
 CloseApplications=no
 RestartApplications=no
 DirExistsWarning=no
@@ -53,8 +53,10 @@ AppendDefaultDirName=no
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Files]
-Source: "..\release\SimpleZip\*"; DestDir: "{app}"; Excludes: "7-zip.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\release\SimpleZip\*"; DestDir: "{app}"; Excludes: "7-zip.dll,SimpleZip.exe,SimpleZipModernMenu.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\release\SimpleZip\7-zip.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\release\SimpleZip\SimpleZip.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\release\SimpleZip\SimpleZipModernMenu.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 
 [Icons]
 Name: "{group}\简单压缩"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
@@ -176,12 +178,12 @@ begin
     Exec(ExpandConstant('{win}\explorer.exe'), '', ExpandConstant('{win}'), SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
 
-{ 复制前静默结束资源管理器（卸载 7-zip.dll）和正在运行的 SimpleZip，避免文件占用失败或弹出占用提示页 }
+{ 复制前仅静默结束资源管理器（卸载 7-zip.dll）；不强制结束正在运行的 SimpleZip 进程，
+  其占用由 restartreplace / 下次重启兜底处理，避免中断用户正在进行的压缩任务 }
 procedure StopExplorerForUpdate;
 var
   ResultCode: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM SimpleZip.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   if ResultCode = 0 then ExplorerStoppedForUpdate := True;
   Sleep(250);
@@ -212,6 +214,47 @@ begin
     StartExplorerIfNeeded;
     ExplorerRestartHandled := True;
   end;
+end;
+
+procedure RunModernMenuAction(const Action: string);
+var
+  PsPath, ScriptPath, Params: string;
+  ResultCode: Integer;
+  Ok: Boolean;
+begin
+  PsPath := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  ScriptPath := ExpandConstant('{app}\modern-menu.ps1');
+  if not FileExists(ScriptPath) then
+  begin
+    Log('SparseMenu: 未找到 modern-menu.ps1，跳过 ' + Action);
+    Exit;
+  end;
+  if Action = 'InstallTrust' then
+    Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action InstallTrust -Cert "' + ExpandConstant('{app}\SimpleZipSparse.cer') + '"'
+  else if Action = 'Register' then
+    Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action Register -Package "' + ExpandConstant('{app}\SimpleZipSparse.msix') + '" -ExternalLocation "' + ExpandConstant('{app}') + '" -PackageName SimpleZip.ModernMenu'
+  else if Action = 'Unregister' then
+    Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action Unregister -PackageName SimpleZip.ModernMenu'
+  else if Action = 'UninstallTrust' then
+    Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action UninstallTrust -Cert "' + ExpandConstant('{app}\SimpleZipSparse.cer') + '"'
+  else
+    Exit;
+
+  ResultCode := -1;
+  if (Action = 'Register') or (Action = 'Unregister') then
+  begin
+    { 稀疏包按用户注册/移除：优先使用原用户身份，失败时回退到当前管理员令牌 }
+    Ok := ExecAsOriginalUser(PsPath, Params, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if not Ok then
+      Ok := Exec(PsPath, Params, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end
+  else
+    Ok := Exec(PsPath, Params, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  if Ok then
+    Log('SparseMenu ' + Action + ' 退出码=' + IntToStr(ResultCode))
+  else
+    Log('SparseMenu ' + Action + ' 启动 PowerShell 失败，错误码=' + IntToStr(ResultCode));
 end;
 
 procedure PrecompileNativeImages(const ExePath: string);
@@ -246,6 +289,12 @@ begin
     if FileExists(ExePath) then
       Exec(ExePath, '--register-assoc --no-restart', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Registered := (ResultCode = 0) and VerifyShellRegistration;
+    { Win11 现代右键菜单：导入自签名证书信任并注册稀疏 MSIX；失败不影响已安装的经典右键菜单 }
+    if FileExists(ExpandConstant('{app}\modern-menu.ps1')) then
+    begin
+      RunModernMenuAction('InstallTrust');
+      RunModernMenuAction('Register');
+    end;
     { 无论注册结果如何都先恢复资源管理器，避免异常时桌面无响应 }
     RestartExplorerSafe;
     if Registered then
@@ -276,6 +325,9 @@ begin
   begin
     ResultCode := 1;
     ExePath := ExpandConstant('{app}\SimpleZip.exe');
+    { 先移除 Win11 现代菜单稀疏包与证书信任，再移除经典右键扩展 }
+    RunModernMenuAction('Unregister');
+    RunModernMenuAction('UninstallTrust');
     if FileExists(ExePath) then
       Exec(ExePath, '--unregister-assoc', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if ResultCode <> 0 then

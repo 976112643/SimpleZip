@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  IgnorableNamespaces="uap uap10 rescap com desktop4 desktop5">
+  <Identity Name="SimpleZip.ModernMenu" Publisher="CN=SimpleZip" Version="26.6.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>简单压缩</DisplayName>
+    <PublisherDisplayName>SimpleZip</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+  <Resources><Resource Language="zh-cn" /></Resources>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" /></Dependencies>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+  <Applications>
+    <Application Id="SimpleZip" Executable="SimpleZip.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements AppListEntry="none" DisplayName="简单压缩" Description="简单压缩 SimpleZip" BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="简单压缩现代菜单">
+              <com:Class Id="A507CBAB-AB70-4535-8D4A-220C076B7E23" Path="SimpleZipModernMenu.dll" ThreadingModel="STA" />
+              <com:Class Id="26E4E485-3040-4294-B9F9-F5A40326430D" Path="SimpleZipModernMenu.dll" ThreadingModel="STA" />
+              <com:Class Id="E611BDBB-5B07-469A-B5F6-CE025599DE95" Path="SimpleZipModernMenu.dll" ThreadingModel="STA" />
+              <com:Class Id="F4A41948-EC08-4346-A4DD-222A64167711" Path="SimpleZipModernMenu.dll" ThreadingModel="STA" />
+              <com:Class Id="39D2443F-04E9-4173-9CBD-99CBCA2D4A1D" Path="SimpleZipModernMenu.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type=".7z">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".zip">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".rar">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".tar">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".gz">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".tgz">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".bz2">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".tbz">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".tbz2">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".xz">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".txz">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".cab">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".iso">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".wim">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".lzh">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".arj">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".cpio">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".deb">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".rpm">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".vhd">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".vhdx">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".dmg">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".msi">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".001">
+              <desktop5:Verb Id="SimpleZipOpenArchive" Clsid="A507CBAB-AB70-4535-8D4A-220C076B7E23" />
+              <desktop5:Verb Id="SimpleZipExtractHere" Clsid="26E4E485-3040-4294-B9F9-F5A40326430D" />
+              <desktop5:Verb Id="SimpleZipExtractTo" Clsid="E611BDBB-5B07-469A-B5F6-CE025599DE95" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="SimpleZipCompressDialog" Clsid="F4A41948-EC08-4346-A4DD-222A64167711" />
+              <desktop5:Verb Id="SimpleZipCompressZip" Clsid="39D2443F-04E9-4173-9CBD-99CBCA2D4A1D" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="SimpleZipCompressDialog" Clsid="F4A41948-EC08-4346-A4DD-222A64167711" />
+              <desktop5:Verb Id="SimpleZipCompressZip" Clsid="39D2443F-04E9-4173-9CBD-99CBCA2D4A1D" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>
