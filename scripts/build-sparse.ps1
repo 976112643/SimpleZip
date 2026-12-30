@@ -1,4 +1,6 @@
-param()
+param(
+    [string]$Version = ''
+)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $PSCommandPath) '..'))
 $sparseDir = Join-Path $root 'install\sparse'
@@ -10,6 +12,20 @@ $cer = Join-Path $root 'install\SimpleZipSparse.cer'
 if (-not (Test-Path -LiteralPath $manifest)) { throw "缺少稀疏包清单：$manifest" }
 if (-not (Test-Path -LiteralPath $pfx)) { throw "缺少签名证书：$pfx" }
 if (-not (Test-Path -LiteralPath $cer)) { throw "缺少公开证书：$cer" }
+
+if (-not $Version) {
+    $statePath = Join-Path $root 'release\version-state.json'
+    if (Test-Path -LiteralPath $statePath) {
+        try { $Version = [string](Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch { }
+    }
+}
+if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "稀疏 MSIX Identity Version 无效：'$Version'，需要四段数字（YYYY.MM.DD.N）" }
+$utf8 = New-Object Text.UTF8Encoding($false)
+$manifestText = [IO.File]::ReadAllText($manifest)
+$versionPattern = '(<Identity\b[^>]*\bVersion=")[^"]+(")'
+if (-not [regex]::IsMatch($manifestText, $versionPattern)) { throw "AppxManifest.xml 中未找到 Identity Version 属性" }
+$manifestText = [regex]::Replace($manifestText, $versionPattern, { param($m) $m.Groups[1].Value + $Version + $m.Groups[2].Value })
+[IO.File]::WriteAllText($manifest, $manifestText, $utf8)
 
 $sdkBin = @(
     'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64',

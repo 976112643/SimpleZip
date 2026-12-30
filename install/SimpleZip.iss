@@ -3,8 +3,8 @@
 ; 双击 -> UAC -> 进度 -> 完成：无许可页/目录页/开始菜单组页/选项页/欢迎页/就绪页/完成页
 ; 关联与原生右键扩展自动写入 HKLM 并清理 HKCU 旧覆盖，注册成功后重启资源管理器
 
+#include "version.iss"
 #define MyAppName "简单压缩"
-#define MyAppVersion "26.06"
 #define MyAppPublisher "SimpleZip"
 #define MyAppExeName "SimpleZip.exe"
 #define MyAppId "{{A9F3C2D1-5B7E-4E8A-9C62-1D4F8B7A3E21}"
@@ -29,7 +29,7 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0
 OutputDir=..\release
-OutputBaseFilename=SimpleZip-Setup-26.06
+OutputBaseFilename=SimpleZip-Setup-{#MyAppVersion}
 SetupIconFile=..\assets\icons\style1.ico
 UninstallDisplayIcon={app}\SimpleZip.exe
 UninstallDisplayName={#MyAppName}
@@ -38,10 +38,10 @@ SolidCompression=yes
 WizardStyle=modern
 ShowLanguageDialog=no
 SetupLogging=yes
-VersionInfoVersion=26.06.0.0
-VersionInfoDescription=简单压缩 26.06 安装程序
+VersionInfoVersion={#MyAppVersion}
+VersionInfoDescription=简单压缩 {#MyAppVersion} 安装程序
 VersionInfoProductName=简单压缩
-VersionInfoProductVersion=26.06.0.0
+VersionInfoProductVersion={#MyAppVersion}
 ; 不使用 Restart Manager 占用提示页：复制前仅静默重启 Explorer 释放 7-zip.dll；
 ; SimpleZip.exe / SimpleZipModernMenu.dll 不强制结束用户进程，使用 restartreplace 兜底占用情况。
 CloseApplications=no

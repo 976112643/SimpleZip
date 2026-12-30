@@ -1,5 +1,6 @@
 using SimpleZip.Services;
 using System;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -13,8 +14,25 @@ namespace SimpleZip
             InitializeComponent();
         }
 
+        private static string GetAppVersion()
+        {
+            try
+            {
+                var asm = typeof(AboutPanel).Assembly;
+                var fvi = FileVersionInfo.GetVersionInfo(asm.Location);
+                if (!string.IsNullOrWhiteSpace(fvi.FileVersion)) return fvi.FileVersion.Trim();
+                var ver = asm.GetName().Version;
+                if (ver != null) return ver.ToString();
+            }
+            catch { }
+            return "未知";
+        }
+
         private void UserControl_Loaded(object sender, RoutedEventArgs e)
         {
+            string version = GetAppVersion();
+            AppVersionShortText.Text = "SimpleZip " + version;
+            AppVersionText.Text = "版本：" + version;
             try
             {
                 LogPathText.Text = "日志目录：" + Logger.LogDirectory + "\n日志文件：" + Logger.LogPath + "（单文件上限 2 MB，保留当前 + 2 份历史）";

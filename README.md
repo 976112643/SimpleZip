@@ -10,10 +10,14 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `SimpleZip-Setup-26.06.exe` | 安装器（Inno Setup，安装即用） |
-| `SimpleZip-26.06-win64.zip` | 便携版压缩包（解压即用） |
+| `SimpleZip-Setup-2026.12.30.1.exe` | 安装器（Inno Setup，安装即用） |
+| `SimpleZip-2026.12.30.1-win64.zip` | 便携版压缩包（解压即用） |
 | `SimpleZip/` | 便携版展开目录（安装器暂存内容） |
 | `SHA256SUMS.txt` | 以上产物与各发布文件的 SHA-256 校验值 |
+
+版本号采用 `YYYY.MM.DD.N`（例如今天第一版 `2026.12.30.1`，同日再次打包递增为 `.2`，次日重置为 `.1`）。
+`scripts\build.ps1` 读取 `release\version-state.json` 计算版本并回写历史，同步写入 WPF 程序集/关于页、
+Inno Setup、稀疏 MSIX `Identity Version`、安装包/便携包文件名与本说明；历史 release 产物不会被删除。
 
 安装器使用极简流程：双击 → UAC → 进度 → 完成（无许可页、目录选择页、开始菜单组页、
 选项页、欢迎页、就绪页、占用提示页与完成页），固定安装到 `C:\Program Files\SimpleZip`。安装时自动：
@@ -121,10 +125,14 @@ NuGet 全局缓存目录由 `NuGet.config` 指向 `E:\nuget-cache`。
 pwsh -File scripts\build.ps1
 ```
 
-脚本执行：还原与编译 WPF 工程 → 编译 `SimpleZipModernMenu.dll` → 整理 `release\SimpleZip`（程序、
-`7z.exe`、`7z.dll`、`7-zip.dll`、`SimpleZipModernMenu.dll`、`modern-menu.ps1`、`Lang`、`icons`、许可与 README）
-→ 用 `install\sparse\AppxManifest.xml` 打包并签名稀疏 MSIX（`SimpleZipSparse.msix` / `.cer`）
-→ 生成便携 zip → 编译安装器 → 生成 `release\SHA256SUMS.txt`。可选参数：`-NoInstaller`、`-SkipBuild`。
+脚本先读取 `release\version-state.json` 生成 `YYYY.MM.DD.N` 版本号并写入 `src\SimpleZip\Version.props`、
+`install\version.iss`、稀疏清单 Identity Version 和 `docs\Release-README.txt`（模板为
+`docs\Release-README.template.txt`），再执行：还原与编译 WPF 工程 → 编译 `SimpleZipModernMenu.dll` →
+整理 `release\SimpleZip`（程序、`7z.exe`、`7z.dll`、`7-zip.dll`、`SimpleZipModernMenu.dll`、
+`modern-menu.ps1`、`Lang`、`icons`、许可与 README）→ 用 `install\sparse\AppxManifest.xml` 打包并签名
+稀疏 MSIX（`SimpleZipSparse.msix` / `.cer`）→ 生成 `SimpleZip-<版本>-win64.zip` → 编译
+`SimpleZip-Setup-<版本>.exe` → 生成 `release\SHA256SUMS.txt` → 打包成功后回写版本状态与历史记录。
+可选参数：`-NoInstaller`、`-SkipBuild`。
 自签名代码签名证书保存在 `install\SimpleZipSparse.pfx`（密码 `SimpleZipSparse!2026`，仅本地自签用途），
 公开证书 `install\SimpleZipSparse.cer` 随安装包分发并由安装器导入信任。
 

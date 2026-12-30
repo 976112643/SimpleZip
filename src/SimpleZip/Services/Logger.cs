@@ -82,7 +82,7 @@ namespace SimpleZip.Services
             EnsureInit();
             try
             {
-                string version = "26.06";
+                string version = "未知";
                 try
                 {
                     var asm = typeof(Logger).Assembly;

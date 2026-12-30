@@ -9,11 +9,11 @@
                 <Image Source="/Assets/style1.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,12,0" />
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="简单压缩" FontSize="15.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-                    <TextBlock Text="SimpleZip 26.06" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                    <TextBlock x:Name="AppVersionShortText" Text="SimpleZip" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
                 </StackPanel>
             </StackPanel>
             <Border Height="1" Background="{DynamicResource BorderBrushLight}" Margin="0,0,0,10" />
-            <TextBlock Text="版本：26.06" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
+            <TextBlock x:Name="AppVersionText" Text="版本：..." FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
             <TextBlock Text="压缩/解压引擎：7-Zip 26.06（7z.dll / 7z.exe）" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
             <TextBlock Text="界面框架：WPF (.NET Framework 4.6.2)" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />
             <TextBlock Text="资源管理器扩展：7-zip.dll（Shell 右键菜单）" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5" />

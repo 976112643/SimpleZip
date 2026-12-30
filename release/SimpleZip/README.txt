@@ -1,4 +1,4 @@
-简单压缩 26.06（SimpleZip，WPF 版）
+简单压缩 2026.12.30.1（SimpleZip，WPF 版）
 ====================================
 
 基于 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展的 Windows 压缩软件。
@@ -15,7 +15,7 @@
 
 安装
 ----
-推荐使用安装程序 SimpleZip-Setup-26.06.exe：
+推荐使用安装程序 SimpleZip-Setup-2026.12.30.1.exe：
 
 1. 双击运行安装程序，确认 UAC 提权后自动安装到 C:\Program Files\SimpleZip，
    无许可页、目录选择页、开始菜单组页、选项页、欢迎页、就绪页、占用提示页与完成页，
@@ -43,7 +43,7 @@
    - 开始菜单“修复压缩包关联与右键菜单”（会请求管理员权限）
    - 命令行（管理员）：SimpleZip.exe --register-assoc（完成后自动重启资源管理器）
 
-也可直接解压便携版 SimpleZip-26.06-win64.zip 后运行 SimpleZip.exe；
+也可直接解压便携版 SimpleZip-2026.12.30.1-win64.zip 后运行 SimpleZip.exe；
 便携版需要手动以管理员身份运行一次 SimpleZip.exe --register-assoc 以启用
 资源管理器右键菜单和文件关联。
 

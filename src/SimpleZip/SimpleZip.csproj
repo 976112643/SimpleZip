@@ -13,12 +13,16 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>26.06.0.0</Version>
-    <FileVersion>26.06.0.0</FileVersion>
-    <AssemblyVersion>26.6.0.0</AssemblyVersion>
     <Product>简单压缩</Product>
     <Company>SimpleZip</Company>
     <Description>简单压缩 SimpleZip</Description>
+  </PropertyGroup>
+  <Import Project="Version.props" />
+  <PropertyGroup>
+    <Version>$(SimpleZipVersion)</Version>
+    <FileVersion>$(SimpleZipVersion)</FileVersion>
+    <AssemblyVersion>$(SimpleZipVersion)</AssemblyVersion>
+    <InformationalVersion>$(SimpleZipVersion)</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net462" Version="1.0.3" PrivateAssets="all" />

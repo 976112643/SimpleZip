@@ -1,4 +1,5 @@
 # 简单压缩（SimpleZip）WPF 版构建与打包脚本
+# 版本号格式：YYYY.MM.DD.N（当天第一版 N=1，同日再次打包递增；计数保存在 release\version-state.json）
 # 用法：
 #   pwsh -File scripts\build.ps1                 # 构建 WPF 程序 + 便携 zip + 安装器 + SHA256
 #   pwsh -File scripts\build.ps1 -NoInstaller    # 不编译安装器
@@ -13,6 +14,55 @@ $proj = Join-Path $root 'src\SimpleZip\SimpleZip.csproj'
 $bin  = Join-Path $root 'src\SimpleZip\bin\Release\net462'
 $rel  = Join-Path $root 'release'
 $stage = Join-Path $rel 'SimpleZip'
+$utf8 = New-Object Text.UTF8Encoding($false)
+
+New-Item -ItemType Directory -Force -Path $rel | Out-Null
+
+# ---- 日期 + 当日版数 ----
+$statePath = Join-Path $rel 'version-state.json'
+$today = (Get-Date).ToString('yyyy-MM-dd')
+$buildNo = 1
+$history = @()
+$prevState = $null
+if (Test-Path -LiteralPath $statePath) {
+    try {
+        $prevState = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch {
+        throw "无法解析版本状态文件 $statePath：$($_.Exception.Message)"
+    }
+    if ($prevState.date -eq $today) {
+        $prevBuild = 0
+        if ($prevState.PSObject.Properties.Name -contains 'build') { $prevBuild = [int]$prevState.build }
+        $buildNo = $prevBuild + 1
+    }
+    if (($prevState.PSObject.Properties.Name -contains 'history') -and $prevState.history) {
+        $history = @($prevState.history)
+    }
+}
+$version = ($today -replace '-', '.') + '.' + $buildNo
+if ($version -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d+$') { throw "生成的版本号无效：$version" }
+Write-Host "当前构建版本: $version"
+
+# ---- 写入共享版本文件（WPF / Inno / Release README） ----
+$versionPropsPath = Join-Path $root 'src\SimpleZip\Version.props'
+$versionProps = @"
+<Project>
+  <PropertyGroup>
+    <SimpleZipVersion>$version</SimpleZipVersion>
+  </PropertyGroup>
+</Project>
+"@
+[IO.File]::WriteAllText($versionPropsPath, $versionProps, $utf8)
+
+$versionIssPath = Join-Path $root 'install\version.iss'
+[IO.File]::WriteAllText($versionIssPath, '#define MyAppVersion "' + $version + '"' + "`r`n", $utf8)
+
+$readmeTemplate = Join-Path $root 'docs\Release-README.template.txt'
+$readmeOut = Join-Path $root 'docs\Release-README.txt'
+if (Test-Path -LiteralPath $readmeTemplate) {
+    $rendered = [IO.File]::ReadAllText($readmeTemplate).Replace('{{APP_VERSION}}', $version)
+    [IO.File]::WriteAllText($readmeOut, $rendered, $utf8)
+}
 
 if (-not $SkipBuild) {
     Push-Location $root
@@ -33,7 +83,6 @@ $modernDll = Join-Path $root 'src\SimpleZipModernMenu\bin\SimpleZipModernMenu.dl
 if (-not (Test-Path -LiteralPath $modernDll)) { throw "未找到现代菜单 DLL：$modernDll" }
 
 # ---- 整理 release\SimpleZip ----
-New-Item -ItemType Directory -Force -Path $rel | Out-Null
 if (Test-Path $stage) {
     try { Remove-Item -Recurse -Force $stage -ErrorAction Stop }
     catch {
@@ -50,7 +99,7 @@ $copies = @(
     @{ Src = Join-Path $root 'engine\7z.exe'; Dest = '7z.exe' },
     @{ Src = Join-Path $root 'engine\7-zip.dll'; Dest = '7-zip.dll' },
     @{ Src = Join-Path $root 'assets\License.txt'; Dest = 'License.txt' },
-    @{ Src = Join-Path $root 'docs\Release-README.txt'; Dest = 'README.txt' }
+    @{ Src = $readmeOut; Dest = 'README.txt' }
 )
 foreach ($c in $copies) {
     if (-not (Test-Path $c.Src)) { throw "缺少素材：$($c.Src)" }
@@ -62,19 +111,19 @@ Copy-Item (Join-Path $root 'assets\icons\style1.ico') (Join-Path $stage 'icons\s
 Copy-Item -LiteralPath $modernDll -Destination (Join-Path $stage 'SimpleZipModernMenu.dll') -Force
 Copy-Item -LiteralPath (Join-Path $root 'scripts\modern-menu.ps1') -Destination (Join-Path $stage 'modern-menu.ps1') -Force
 
-# ---- 稀疏 MSIX（Win11 现代右键菜单） ----
-& pwsh -NoProfile -File (Join-Path $root 'scripts\build-sparse.ps1')
+# ---- 稀疏 MSIX（Win11 现代右键菜单，Identity Version 使用同一版本号） ----
+& pwsh -NoProfile -File (Join-Path $root 'scripts\build-sparse.ps1') -Version $version
 if ($LASTEXITCODE -ne 0) { throw '稀疏 MSIX 打包/签名失败' }
 if (-not (Test-Path (Join-Path $stage 'SimpleZipSparse.msix'))) { throw '未生成 SimpleZipSparse.msix' }
 if (-not (Test-Path (Join-Path $stage 'SimpleZipSparse.cer'))) { throw '未生成 SimpleZipSparse.cer' }
 
 # ---- 便携 zip ----
-$zipPath = Join-Path $rel 'SimpleZip-26.06-win64.zip'
+$zipPath = Join-Path $rel ("SimpleZip-$version-win64.zip")
 if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
 Compress-Archive -Path $stage -DestinationPath $zipPath -CompressionLevel Optimal
 
 # ---- 安装器 ----
-$setupPath = Join-Path $rel 'SimpleZip-Setup-26.06.exe'
+$setupPath = Join-Path $rel ("SimpleZip-Setup-$version.exe")
 if (-not $NoInstaller) {
     $iscc = @(
         'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
@@ -106,6 +155,25 @@ foreach ($extra in @($zipPath, $setupPath)) {
     }
 }
 $sums | Set-Content (Join-Path $rel 'SHA256SUMS.txt') -Encoding ascii
+
+# ---- 写回版本状态（仅打包成功后递增并记录历史） ----
+$setupLeaf = $null
+if (Test-Path $setupPath) { $setupLeaf = Split-Path $setupPath -Leaf }
+$entry = [ordered]@{
+    version = $version
+    date = $today
+    builtAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    portable = (Split-Path $zipPath -Leaf)
+    setup = $setupLeaf
+}
+$newHistory = [object[]]($history + @($entry))
+$newState = [ordered]@{
+    date = $today
+    build = $buildNo
+    version = $version
+    history = $newHistory
+}
+[IO.File]::WriteAllText($statePath, ($newState | ConvertTo-Json -Depth 6) + "`r`n", $utf8)
 
 $zipSize = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
 Write-Host "便携包: $zipPath ($zipSize MB)"
