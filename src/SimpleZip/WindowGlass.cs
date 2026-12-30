@@ -7,42 +7,26 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shell;
 using System.Windows.Threading;
 
 namespace SimpleZip
 {
     /// <summary>
-    /// 窗口玻璃材质与原生窗口框架（参考 WindowChromeKit.Wpf 的原生 frame 模型与 FluentWpfCore 的材质实现）：
-    /// - 保留标准顶级 HWND 的 WS_CAPTION | WS_THICKFRAME，由 DWM 绘制原生阴影、可见边框与不可见缩放带；
-    ///   不使用 WindowStyle=None、不使用 WindowChrome、不裁剪窗口外框圆角，也不使用 WPF 自绘阴影。
-    /// - 通过 WM_NCCALCSIZE 将客户区从窗口矩形内缩出左右下 frame（普通态顶部不内缩），
-    ///   WM_NCHITTEST 负责缩放命中；非分层窗口（AllowsTransparency=False）保持 WPF 硬件加速渲染。
-    /// - Windows 11 22H2+：DwmExtendFrameIntoClientArea(-1) + DWMWA_SYSTEMBACKDROP_TYPE 系统 Mica/Acrylic，
-    ///   同时启用 DWMWA_WINDOW_CORNER_PREFERENCE 系统圆角与阴影。
-    /// - Windows 10 19045：不扩展 frame，使用 SetWindowCompositionAttribute + ACCENT_ENABLE_ACRYLICBLURBEHIND，
-    ///   原生 frame 与 DWM 阴影保持不变。
-    /// - 拖动/缩放期间不切换材质、不重复调用玻璃 API，让 DWM 直接合成移动窗口表面。
+    /// 窗口玻璃材质与原生窗口框架（参考 FluentWPF 的 WindowChrome + AccentState 实现）：
+    /// - 所有窗口均为非分层窗口（AllowsTransparency=False），保留 WindowStyle=SingleBorderWindow；
+    ///   通过 WindowChrome 自绘客户区，Win10 使用 GlassFrameThickness=1 保留 DWM 原生阴影与边框，
+    ///   Win11 22H2+ 使用 GlassFrameThickness=-1 配合系统 Mica/Acrylic backdrop 与系统圆角。
+    /// - Windows 11 22H2+：DWMWA_SYSTEMBACKDROP_TYPE（主窗口 Mica、对话框 Acrylic）+ DwmExtendFrameIntoClientArea(-1)。
+    /// - Windows 10 19045：SetWindowCompositionAttribute + ACCENT_ENABLE_ACRYLICBLURBEHIND；
+    ///   在 WM_ENTERSIZEMOVE / WM_EXITSIZEMOVE 各一次地从 Acrylic(4) 切到 BLURBEHIND(3) 再恢复，
+    ///   保持同一 GradientColor/透明度，仅降低移动/缩放期间的背景模糊开销，不再切成不透明纯色。
     /// </summary>
     public static class WindowGlass
     {
-        private const int GwlStyle = -16;
-        private const long WsCaption = 0x00C00000L;
-        private const long WsThickFrame = 0x00040000L;
-
-        private const uint WmSize = 0x0005;
-        private const uint WmNcCalcSize = 0x0083;
-        private const uint WmNcHitTest = 0x0084;
+        private const uint WmEnterSizeMove = 0x0231;
+        private const uint WmExitSizeMove = 0x0232;
         private const uint WmDwmCompositionChanged = 0x031E;
-        private const uint SwpFrameChanged = 0x0020;
-        private const uint SwpNoSize = 0x0001;
-        private const uint SwpNoMove = 0x0002;
-        private const uint SwpNoZOrder = 0x0004;
-        private const uint SwpNoActivate = 0x0010;
-        private const uint SwpNoOwnerZOrder = 0x0200;
-
-        private const int SmCxFrame = 32;
-        private const int SmCyFrame = 33;
-        private const int SmCxPaddedBorder = 92;
 
         private const int DwmwaNcRenderingPolicy = 2;
         private const int DwmwaUseImmersiveDarkModeOld = 19;
@@ -56,40 +40,9 @@ namespace SimpleZip
         private const int DwmsbtTransientWindow = 3; // Acrylic
 
         private const int AccentDisabled = 0;
+        private const int AccentEnableBlurBehind = 3;
         private const int AccentEnableAcrylicBlurBehind = 4;
-
-        private const int HtNowhere = 0;
-        private const int HtClient = 1;
-        private const int HtCaption = 2;
-        private const int HtLeft = 10;
-        private const int HtRight = 11;
-        private const int HtTop = 12;
-        private const int HtTopLeft = 13;
-        private const int HtTopRight = 14;
-        private const int HtBottom = 15;
-        private const int HtBottomLeft = 16;
-        private const int HtBottomRight = 17;
-
-        private const int TopResizeBandDip = 6;
-        private const int CaptionButtonsZoneDip = 150;
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct NativeRect
-        {
-            public int Left;
-            public int Top;
-            public int Right;
-            public int Bottom;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct NcCalcSizeParams
-        {
-            public NativeRect Proposed;
-            public NativeRect PreviousWindow;
-            public NativeRect PreviousClient;
-            public IntPtr WindowPosition;
-        }
+        private const int AccentFlagsWindow = 2;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Margins
@@ -117,7 +70,7 @@ namespace SimpleZip
             public int SizeOfData;
         }
 
-        [DllImport("user32.dll", SetLastError = true)]
+        [DllImport("user32.dll")]
         private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
 
         [DllImport("dwmapi.dll")]
@@ -126,41 +79,8 @@ namespace SimpleZip
         [DllImport("dwmapi.dll")]
         private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 
-        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-        private static extern IntPtr GetWindowLongPtr64(IntPtr hwnd, int index);
-
-        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
-        private static extern IntPtr SetWindowLongPtr64(IntPtr hwnd, int index, IntPtr value);
-
-        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
-        private static extern int GetWindowLong32(IntPtr hwnd, int index);
-
-        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
-        private static extern int SetWindowLong32(IntPtr hwnd, int index, int value);
-
         [DllImport("user32.dll")]
-        private static extern int GetSystemMetrics(int index);
-
-        [DllImport("user32.dll")]
-        private static extern int GetSystemMetricsForDpi(int index, uint dpi);
-
-        [DllImport("user32.dll")]
-        private static extern uint GetDpiForWindow(IntPtr hwnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool GetClientRect(IntPtr hwnd, out NativeRect rect);
-
-        [DllImport("user32.dll")]
-        private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsZoomed(IntPtr hwnd);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
-
-        [DllImport("user32.dll", EntryPoint = "SendMessageW")]
-        private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+        private static extern bool InvalidateRect(IntPtr hwnd, IntPtr rect, bool erase);
 
         private static readonly ConditionalWeakTable<Window, Attachment> Attachments = new ConditionalWeakTable<Window, Attachment>();
         private static bool? _supported;
@@ -227,7 +147,7 @@ namespace SimpleZip
             catch { return false; }
         }
 
-        /// <summary>为窗口挂载原生 frame 与玻璃材质（每个窗口只需调用一次）。cornerRadius 保留仅为兼容既有调用，外框圆角由 DWM 管理。</summary>
+        /// <summary>为窗口挂载 WindowChrome 与玻璃材质（每个窗口只需调用一次）。外框圆角由 DWM 管理。</summary>
         public static void Attach(Window window, Border rootBorder, double cornerRadius = 10)
         {
             if (window == null || rootBorder == null) return;
@@ -247,18 +167,6 @@ namespace SimpleZip
             if (window != null && Attachments.TryGetValue(window, out att)) att.Refresh();
         }
 
-        private static IntPtr GetWindowLongPtr(IntPtr hwnd, int index)
-        {
-            return IntPtr.Size == 8 ? GetWindowLongPtr64(hwnd, index) : new IntPtr(GetWindowLong32(hwnd, index));
-        }
-
-        private static IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value)
-        {
-            return IntPtr.Size == 8
-                ? SetWindowLongPtr64(hwnd, index, value)
-                : new IntPtr(SetWindowLong32(hwnd, index, value.ToInt32()));
-        }
-
         private sealed class Attachment
         {
             private readonly Window _window;
@@ -267,6 +175,7 @@ namespace SimpleZip
             private bool _hookAdded;
             private bool _systemBackdropApplied;
             private bool _accentApplied;
+            private bool _sizeMoveBlurFallback;
 
             public Border RootBorder { get; set; }
 
@@ -276,12 +185,12 @@ namespace SimpleZip
                 RootBorder = rootBorder;
                 try
                 {
-                    // 外框圆角完全交给 DWM（Win11 系统圆角 / Win10 原生直角），不裁剪客户区避免黑角与阴影缺失
+                    // 外框圆角交给 DWM（Win11 系统圆角 / Win10 原生直角），不裁剪客户区避免黑角与阴影缺失
                     RootBorder.CornerRadius = new CornerRadius(0);
                 }
                 catch { }
+                InstallWindowChrome();
                 window.SourceInitialized += Window_SourceInitialized;
-                window.StateChanged += Window_StateChanged;
                 window.Closed += Window_Closed;
                 ThemeManager.ThemeChanged += ThemeManager_ThemeChanged;
             }
@@ -292,6 +201,28 @@ namespace SimpleZip
                 {
                     return _window.ResizeMode == ResizeMode.CanResize || _window.ResizeMode == ResizeMode.CanResizeWithGrip;
                 }
+            }
+
+            /// <summary>
+            /// WindowChrome 配置参考 FluentWPF：Win10 使用 GlassFrameThickness=1（不是 0 或 -1）保留原生 DWM 阴影，
+            /// Win11 22H2+ 使用 -1 满足系统 Mica/Acrylic backdrop 条件。WindowChrome 只安装一次，不重复设置。
+            /// </summary>
+            private void InstallWindowChrome()
+            {
+                try
+                {
+                    if (WindowChrome.GetWindowChrome(_window) != null) return;
+                    var chrome = new WindowChrome
+                    {
+                        CaptionHeight = 0,
+                        ResizeBorderThickness = IsResizable ? SystemParameters.WindowResizeBorderThickness : new Thickness(0),
+                        GlassFrameThickness = IsWindows11BackdropAvailable() ? new Thickness(-1) : new Thickness(1),
+                        CornerRadius = new CornerRadius(0),
+                        UseAeroCaptionButtons = false
+                    };
+                    WindowChrome.SetWindowChrome(_window, chrome);
+                }
+                catch { }
             }
 
             private void Window_SourceInitialized(object sender, EventArgs e)
@@ -310,33 +241,8 @@ namespace SimpleZip
                             _hookAdded = true;
                         }
                     }
-                    EnsureNativeFrame(hwnd);
                     ApplyDwmAttributes(hwnd, ThemeManager.IsDark);
                     ApplyMaterial(hwnd, ThemeManager.IsDark);
-                    RefreshNativeFrame(hwnd, true);
-                }
-                catch { }
-            }
-
-            private void Window_StateChanged(object sender, EventArgs e)
-            {
-                if (_closed) return;
-                try
-                {
-                    _window.Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        if (_closed) return;
-                        try
-                        {
-                            IntPtr hwnd = new WindowInteropHelper(_window).Handle;
-                            if (hwnd == IntPtr.Zero) return;
-                            RefreshNativeFrame(hwnd, false);
-                            _window.InvalidateMeasure();
-                            _window.InvalidateArrange();
-                            _window.UpdateLayout();
-                        }
-                        catch { }
-                    }), DispatcherPriority.Background);
                 }
                 catch { }
             }
@@ -356,7 +262,6 @@ namespace SimpleZip
                 _closed = true;
                 ThemeManager.ThemeChanged -= ThemeManager_ThemeChanged;
                 _window.SourceInitialized -= Window_SourceInitialized;
-                _window.StateChanged -= Window_StateChanged;
                 _window.Closed -= Window_Closed;
                 try { if (_source != null && _hookAdded) _source.RemoveHook(WndProc); } catch { }
                 _source = null;
@@ -376,38 +281,6 @@ namespace SimpleZip
                 {
                     try { RootBorder.SetResourceReference(Border.BackgroundProperty, "AppBgBrush"); } catch { }
                 }
-            }
-
-            /// <summary>
-            /// 保留原生 WS_CAPTION | WS_THICKFRAME，不设置 WindowStyle=None 或 WindowChrome；
-            /// 这样 DWM 会正常绘制窗口阴影、可见边框和阴影里的不可见缩放带。
-            /// </summary>
-            private void EnsureNativeFrame(IntPtr hwnd)
-            {
-                try
-                {
-                    long style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
-                    style |= WsCaption | WsThickFrame;
-                    SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(style));
-                }
-                catch { }
-            }
-
-            private void RefreshNativeFrame(IntPtr hwnd, bool notifyClientSize)
-            {
-                try
-                {
-                    SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0,
-                        SwpFrameChanged | SwpNoZOrder | SwpNoActivate | SwpNoOwnerZOrder | SwpNoSize | SwpNoMove);
-                    NativeRect client;
-                    if (notifyClientSize && GetClientRect(hwnd, out client))
-                    {
-                        // SWP_FRAMECHANGED 不会补发 WM_SIZE；初始化时补一次，避免 WPF 继续按旧客户区布局
-                        SendMessage(hwnd, WmSize, IntPtr.Zero,
-                            new IntPtr(unchecked((client.Bottom - client.Top) << 16 | ((client.Right - client.Left) & 0xFFFF))));
-                    }
-                }
-                catch { }
             }
 
             private void ApplyDwmAttributes(IntPtr hwnd, bool dark)
@@ -447,7 +320,7 @@ namespace SimpleZip
                 }
 
                 // Win10 或 Win11 回退：非分层窗口 + SetWindowCompositionAttribute
-                if (TryApplyAccent(hwnd, dark))
+                if (TryApplyAccent(hwnd, dark, AccentEnableAcrylicBlurBehind))
                 {
                     if (RootBorder != null)
                         RootBorder.SetResourceReference(Border.BackgroundProperty, "WindowBgBrush");
@@ -479,19 +352,16 @@ namespace SimpleZip
                 return false;
             }
 
-            private bool TryApplyAccent(IntPtr hwnd, bool dark)
+            private bool TryApplyAccent(IntPtr hwnd, bool dark, int accentState)
             {
-                if (IsWindows11BackdropAvailable())
-                    DisableSystemBackdrop(hwnd);
                 try
                 {
-                    // SetWindowCompositionAttribute 亚克力要求 frame 不向客户区扩展；
-                    // Win10 保持原生 frame 默认状态（不调用 DwmExtendFrameIntoClientArea），从而保留 DWM 阴影。
+                    // FluentWPF 窗口样式：AccentFlags=2；Acrylic(4) 与移动期间的 BlurBehind(3) 保持同一 GradientColor/透明度
                     int tint = dark ? unchecked((int)0x992B221A) : unchecked((int)0x99FBF8F4);
                     var policy = new AccentPolicy
                     {
-                        AccentState = AccentEnableAcrylicBlurBehind,
-                        AccentFlags = 0,
+                        AccentState = accentState,
+                        AccentFlags = AccentFlagsWindow,
                         GradientColor = tint,
                         AnimationId = 0
                     };
@@ -574,151 +444,64 @@ namespace SimpleZip
 
             private static void ResetWin11FrameExtension(IntPtr hwnd)
             {
-                // Win10 不动 frame 扩展，避免原生阴影被关闭；仅 Win11 从系统背景切回时复位
+                // Win10 不动 frame 扩展；仅 Win11 从系统背景切回时复位
                 if (IsWindows11()) SetFrameExtension(hwnd, 0);
             }
 
-            private static uint GetDpi(IntPtr hwnd)
+            /// <summary>
+            /// Win10 Acrylic 在窗口拖动/缩放时每帧重算模糊会导致窗口追不上鼠标。
+            /// 按 FluentWPF 0.10.0 方案：仅在进入/退出 size-move 时各调用一次，
+            /// 从 Acrylic(4) 切到更轻量的 BlurBehind(3)，保持同一 tint/alpha，结束后恢复 Acrylic(4)。
+            /// </summary>
+            private bool EnterSizeMoveBlurFallback()
             {
+                if (_closed || _sizeMoveBlurFallback || _systemBackdropApplied || !_accentApplied || !ShouldUseGlass())
+                    return false;
                 try
                 {
-                    uint dpi = GetDpiForWindow(hwnd);
-                    if (dpi != 0) return dpi;
+                    IntPtr hwnd = new WindowInteropHelper(_window).Handle;
+                    if (hwnd == IntPtr.Zero) return false;
+                    if (!TryApplyAccent(hwnd, ThemeManager.IsDark, AccentEnableBlurBehind)) return false;
+                    _sizeMoveBlurFallback = true;
+                    InvalidateRect(hwnd, IntPtr.Zero, true);
+                    return true;
                 }
-                catch { }
-                return 96;
+                catch { return false; }
             }
 
-            private static int MetricForDpi(IntPtr hwnd, int index, uint dpi)
+            private void ExitSizeMoveRestoreAcrylic()
             {
+                if (!_sizeMoveBlurFallback) return;
+                _sizeMoveBlurFallback = false;
+                if (_closed) return;
                 try
                 {
-                    int v = GetSystemMetricsForDpi(index, dpi);
-                    if (v > 0) return v;
+                    IntPtr hwnd = new WindowInteropHelper(_window).Handle;
+                    if (hwnd == IntPtr.Zero) return;
+                    if (ShouldUseGlass() && !_systemBackdropApplied)
+                    {
+                        TryApplyAccent(hwnd, ThemeManager.IsDark, AccentEnableAcrylicBlurBehind);
+                        InvalidateRect(hwnd, IntPtr.Zero, true);
+                    }
                 }
                 catch { }
-                return GetSystemMetrics(index);
-            }
-
-            private static void GetFrameThickness(IntPtr hwnd, out int frameX, out int frameY)
-            {
-                uint dpi = GetDpi(hwnd);
-                int padded = MetricForDpi(hwnd, SmCxPaddedBorder, dpi);
-                frameX = Math.Max(1, MetricForDpi(hwnd, SmCxFrame, dpi) + padded);
-                frameY = Math.Max(1, MetricForDpi(hwnd, SmCyFrame, dpi) + padded);
-            }
-
-            private static NativeRect InsetToClient(NativeRect window, int frameX, int frameY, bool maximized)
-            {
-                NativeRect r;
-                r.Left = window.Left + frameX;
-                r.Top = window.Top + (maximized ? frameY : 0);
-                r.Right = window.Right - frameX;
-                r.Bottom = window.Bottom - frameY;
-                return r;
-            }
-
-            private void HandleNcCalcSize(IntPtr hwnd, IntPtr wParam, IntPtr lParam)
-            {
-                if (lParam == IntPtr.Zero) return;
-                int frameX, frameY;
-                GetFrameThickness(hwnd, out frameX, out frameY);
-                bool maximized = IsZoomed(hwnd);
-                if (wParam != IntPtr.Zero)
-                {
-                    var parameters = (NcCalcSizeParams)Marshal.PtrToStructure(lParam, typeof(NcCalcSizeParams));
-                    parameters.Proposed = InsetToClient(parameters.Proposed, frameX, frameY, maximized);
-                    Marshal.StructureToPtr(parameters, lParam, false);
-                }
-                else
-                {
-                    var proposed = (NativeRect)Marshal.PtrToStructure(lParam, typeof(NativeRect));
-                    Marshal.StructureToPtr(InsetToClient(proposed, frameX, frameY, maximized), lParam, false);
-                }
-            }
-
-            private int HitTest(IntPtr hwnd, IntPtr lParam)
-            {
-                NativeRect window;
-                if (!GetWindowRect(hwnd, out window)) return HtClient;
-
-                long packed = lParam.ToInt64();
-                int x = unchecked((short)(packed & 0xFFFF));
-                int y = unchecked((short)((packed >> 16) & 0xFFFF));
-                if (x < window.Left || x >= window.Right || y < window.Top || y >= window.Bottom)
-                    return HtNowhere;
-
-                bool resizable = IsResizable;
-                if (!resizable)
-                    return HtClient;
-
-                int frameX, frameY;
-                GetFrameThickness(hwnd, out frameX, out frameY);
-                uint dpi = GetDpi(hwnd);
-                double scale = dpi / 96.0;
-                bool maximized = IsZoomed(hwnd);
-                NativeRect client = InsetToClient(window, frameX, frameY, maximized);
-                bool inClient = x >= client.Left && x < client.Right && y >= client.Top && y < client.Bottom;
-
-                if (!inClient)
-                {
-                    // 阴影里那圈不可见缩放带（窗口矩形内、客户区外）
-                    if (maximized)
-                        return HtCaption;
-                    return EvaluateResizeHit(x, y, window, client, frameX, frameY);
-                }
-
-                if (maximized)
-                    return HtClient;
-
-                // 普通态顶部缩放带收在客户区最上方 6dip，避开右侧标题栏按钮区
-                int topBand = Math.Max(1, (int)Math.Round(TopResizeBandDip * scale));
-                int buttonsZone = (int)Math.Ceiling(CaptionButtonsZoneDip * scale);
-                if (y < window.Top + topBand && x < window.Right - frameX - buttonsZone)
-                    return HtTop;
-                return HtClient;
-            }
-
-            private static int EvaluateResizeHit(int x, int y, NativeRect window, NativeRect client, int frameX, int frameY)
-            {
-                bool left = x < client.Left;
-                bool right = x >= client.Right;
-                bool bottom = y >= client.Bottom;
-                bool nearTop = y < window.Top + frameY;
-                if (left && nearTop) return HtTopLeft;
-                if (right && nearTop) return HtTopRight;
-                if (left && bottom) return HtBottomLeft;
-                if (right && bottom) return HtBottomRight;
-                if (left) return HtLeft;
-                if (right) return HtRight;
-                if (bottom) return HtBottom;
-                return HtClient;
             }
 
             private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
             {
-                if (msg == (int)WmNcCalcSize)
+                if (msg == (int)WmEnterSizeMove)
                 {
-                    HandleNcCalcSize(hwnd, wParam, lParam);
-                    handled = true;
-                    return IntPtr.Zero;
+                    EnterSizeMoveBlurFallback();
                 }
-                if (msg == (int)WmNcHitTest)
+                else if (msg == (int)WmExitSizeMove)
                 {
-                    handled = true;
-                    return new IntPtr(HitTest(hwnd, lParam));
+                    ExitSizeMoveRestoreAcrylic();
                 }
-                if (msg == (int)WmDwmCompositionChanged)
+                else if (msg == (int)WmDwmCompositionChanged)
                 {
                     try
                     {
-                        _window.Dispatcher.BeginInvoke(new Action(() =>
-                        {
-                            if (_closed) return;
-                            Refresh();
-                            IntPtr handle = new WindowInteropHelper(_window).Handle;
-                            if (handle != IntPtr.Zero) RefreshNativeFrame(handle, false);
-                        }), DispatcherPriority.Background);
+                        _window.Dispatcher.BeginInvoke(new Action(Refresh), DispatcherPriority.Background);
                     }
                     catch { }
                 }

@@ -25,4 +25,4 @@ Win11 Fluent 2 浅色风格，冷青强调色 `#0891B2` / `#0EA5E9`，字体 Mic
 - 文字：主文字 `#1F1F1F`，次级 `#5F6B7A`，弱化 `#8A94A0`。
 - 图标：Fluent 线性图标，工具栏为 24px 线框图标 + 文字标签；文件类型使用彩色小图标。
 - 交互反馈：按钮 / 工具项 / 列表行均有 hover 浅灰底，主按钮 hover 加深；复选框选中为冷青填充 + 白色对勾；输入框 focus 为 2px 冷青描边。
-- 标题栏与窗口框架：非分层窗口保留原生 `WS_CAPTION | WS_THICKFRAME` 与客户区内缩，由 DWM 提供系统原生阴影与边框（Win11 启用系统圆角）；Windows 10 19045 使用 Acrylic 亚克力模糊，Windows 11 22H2+ 使用系统 Mica/Acrylic；拖动/缩放期间保持材质稳定不由脚本切换，不支持透明效果时自动降级为纯色 Fluent 背景。
+- 标题栏与窗口框架：非分层窗口 + WindowChrome（Win10 `GlassFrameThickness=1` 保留原生 DWM 阴影与边框，Win11 22H2+ `-1` 配合系统 backdrop 并启用系统圆角）；Windows 10 使用 Acrylic 亚克力模糊并在拖动/缩放期间按 FluentWPF 方案临时切到更轻量的 BlurBehind（同 tint），Windows 11 22H2+ 使用系统 Mica/Acrylic；不支持透明效果时自动降级为纯色 Fluent 背景。
