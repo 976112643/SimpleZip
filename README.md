@@ -16,10 +16,12 @@
 | `SHA256SUMS.txt` | 以上产物与各发布文件的 SHA-256 校验值 |
 
 安装器使用极简流程：双击 → UAC → 进度 → 完成（无许可页、目录选择页、开始菜单组页、
-选项页、欢迎页、就绪页与完成页），固定安装到 `C:\Program Files\SimpleZip`。安装时自动：
+选项页、欢迎页、就绪页、占用提示页与完成页），固定安装到 `C:\Program Files\SimpleZip`。安装时自动：
 - 写入 24 个压缩包扩展名关联与 `7-zip.dll` 原生 Shell 扩展（HKLM 64 位）；
 - 清理 `HKCU\Software\Classes` 下旧的同名用户级覆盖注册（避免遮蔽 HKLM）；
 - 注册后校验 Shell 扩展注册，并以原用户身份重启资源管理器使右键菜单立即生效；
+  复制前自动静默结束资源管理器释放 `7-zip.dll`，不显示“应用程序正在使用文件”占用提示页，
+  安装完成后自动恢复资源管理器，`restartreplace` 作为极端占用场景的兜底；
 - 调用 .NET NGen 预编译 `SimpleZip.exe` 本机映像，减少首次启动 JIT 耗时；
 - 写入默认偏好（`HKCU\Software\SimpleZip\Theme = light`，已有不覆盖）；
 - 创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）；

@@ -42,7 +42,9 @@ VersionInfoVersion=26.06.0.0
 VersionInfoDescription=简单压缩 26.06 安装程序
 VersionInfoProductName=简单压缩
 VersionInfoProductVersion=26.06.0.0
-CloseApplications=yes
+; 不使用 Restart Manager 占用提示页：复制前静默结束 Explorer 释放 7-zip.dll，
+; 安装完成后由脚本自动重启 Explorer；restartreplace 仅作为极端占用情况下的兜底。
+CloseApplications=no
 RestartApplications=no
 DirExistsWarning=no
 AppendDefaultDirName=no
@@ -51,7 +53,8 @@ AppendDefaultDirName=no
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Files]
-Source: "..\release\SimpleZip\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\release\SimpleZip\*"; DestDir: "{app}"; Excludes: "7-zip.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\release\SimpleZip\7-zip.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 
 [Icons]
 Name: "{group}\简单压缩"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
@@ -66,6 +69,10 @@ Root: HKCU; Subkey: "Software\SimpleZip"; ValueType: string; ValueName: "Theme";
 const
   ShellClsid = '{23170F69-40C1-278A-1000-000100020000}';
   ExtCount = 24;
+
+var
+  ExplorerStoppedForUpdate: Boolean;
+  ExplorerRestartHandled: Boolean;
 
 function ExtAt(I: Integer): string;
 begin
@@ -160,6 +167,33 @@ begin
   Result := True;
 end;
 
+procedure StartExplorerIfNeeded;
+var
+  ResultCode: Integer;
+begin
+  if FindWindowByClassName('Progman') <> 0 then Exit;
+  if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '', ExpandConstant('{win}'), SW_SHOWNORMAL, ewNoWait, ResultCode) then
+    Exec(ExpandConstant('{win}\explorer.exe'), '', ExpandConstant('{win}'), SW_SHOWNORMAL, ewNoWait, ResultCode);
+end;
+
+{ 复制前静默结束资源管理器（卸载 7-zip.dll）和正在运行的 SimpleZip，避免文件占用失败或弹出占用提示页 }
+procedure StopExplorerForUpdate;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM SimpleZip.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if ResultCode = 0 then ExplorerStoppedForUpdate := True;
+  Sleep(250);
+  { 若系统已自动拉起资源管理器，再结束一次，确保复制期间 DLL 不再被加载 }
+  if FindWindowByClassName('Progman') <> 0 then
+  begin
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode = 0 then ExplorerStoppedForUpdate := True;
+    Sleep(250);
+  end;
+end;
+
 procedure RestartExplorerSafe;
 var
   ResultCode: Integer;
@@ -167,10 +201,16 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(1000);
   { 若系统已自动重启资源管理器则不重复启动 }
-  if FindWindowByClassName('Progman') = 0 then
+  StartExplorerIfNeeded;
+  ExplorerRestartHandled := True;
+end;
+
+procedure DeinitializeSetup;
+begin
+  if ExplorerStoppedForUpdate and (not ExplorerRestartHandled) then
   begin
-    if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '', ExpandConstant('{win}'), SW_SHOWNORMAL, ewNoWait, ResultCode) then
-      Exec(ExpandConstant('{win}\explorer.exe'), '', ExpandConstant('{win}'), SW_SHOWNORMAL, ewNoWait, ResultCode);
+    StartExplorerIfNeeded;
+    ExplorerRestartHandled := True;
   end;
 end;
 
@@ -191,8 +231,13 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
   ExePath: string;
+  Registered: Boolean;
 begin
-  if CurStep = ssPostInstall then
+  if CurStep = ssInstall then
+  begin
+    StopExplorerForUpdate;
+  end
+  else if CurStep = ssPostInstall then
   begin
     ExePath := ExpandConstant('{app}\SimpleZip.exe');
     { 预编译本机映像，避免首次启动时 JIT 造成明显延迟 }
@@ -200,10 +245,13 @@ begin
     ResultCode := 1;
     if FileExists(ExePath) then
       Exec(ExePath, '--register-assoc --no-restart', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    if (ResultCode = 0) and VerifyShellRegistration then
+    Registered := (ResultCode = 0) and VerifyShellRegistration;
+    { 无论注册结果如何都先恢复资源管理器，避免异常时桌面无响应 }
+    RestartExplorerSafe;
+    if Registered then
     begin
-      { 注册成功后安全重启资源管理器，使右键扩展立即生效 }
-      RestartExplorerSafe;
+      { 注册成功后资源管理器已按新扩展重启，右键菜单立即生效 }
+      Log('Shell 扩展注册成功，资源管理器已重启');
     end
     else
     begin
