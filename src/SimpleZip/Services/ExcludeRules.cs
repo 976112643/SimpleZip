@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 
 namespace SimpleZip.Services
@@ -11,14 +12,29 @@ namespace SimpleZip.Services
         Wildcard
     }
 
-    /// <summary>压缩排除规则：界面展示与 7-Zip -x! 参数映射共用同一套规范化逻辑。</summary>
-    public class ExcludeRule
+    /// <summary>压缩排除规则：界面展示、启用状态与 7-Zip -x! 参数映射共用同一套规范化逻辑。</summary>
+    public class ExcludeRule : INotifyPropertyChanged
     {
+        private bool _isEnabled = true;
+
         public ExcludeRuleKind Kind { get; private set; }
         public string Pattern { get; private set; }
         public string KindLabel { get; private set; }
         public string Scope { get; private set; }
         public string IconGlyph { get; private set; }
+
+        public bool IsEnabled
+        {
+            get { return _isEnabled; }
+            set
+            {
+                if (_isEnabled == value) return;
+                _isEnabled = value;
+                try { PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsEnabled))); } catch { }
+            }
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
 
         public ExcludeRule(ExcludeRuleKind kind, string pattern)
         {
@@ -58,7 +74,7 @@ namespace SimpleZip.Services
             return s.Trim();
         }
 
-        /// <summary>从手工输入解析规则：以 \ 结尾为文件夹，含 * 或 ? 为通配符，其余为文件名/相对路径。</summary>
+        /// <summary>解析路径或手工规则：forceFolder 为文件夹，含 * 或 ? 为通配符，其余为文件/相对路径。</summary>
         public static ExcludeRule ParseInput(string raw, bool forceFolder = false)
         {
             string original = (raw ?? "").Trim().Trim('"');
@@ -73,13 +89,14 @@ namespace SimpleZip.Services
             return new ExcludeRule(kind, normalized);
         }
 
+        /// <summary>只为启用的规则生成 7z 排除模式并去重（禁用规则不生效）。</summary>
         public static List<string> BuildSevenZipPatterns(IEnumerable<ExcludeRule> rules)
         {
             var result = new List<string>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rules ?? Enumerable.Empty<ExcludeRule>())
             {
-                if (r == null) continue;
+                if (r == null || !r.IsEnabled) continue;
                 string p = r.ToSevenZipPattern();
                 if (string.IsNullOrEmpty(p)) continue;
                 if (seen.Add(p)) result.Add(p);

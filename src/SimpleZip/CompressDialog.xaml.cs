@@ -8,6 +8,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace SimpleZip
 {
@@ -15,6 +16,7 @@ namespace SimpleZip
     {
         private readonly List<string> _inputs;
         private readonly ObservableCollection<ExcludeRule> _excludeRules = new ObservableCollection<ExcludeRule>();
+        private List<ExcludeNode> _pickerRoots = new List<ExcludeNode>();
         private bool _excludeEnabled = true;
         private bool _init;
         private bool _syncPwd;
@@ -26,6 +28,11 @@ namespace SimpleZip
             ExcludeList.ItemsSource = _excludeRules;
             WindowGlass.Attach(this, RootBorder, 10);
             _inputs = (inputs ?? Enumerable.Empty<string>()).Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
+            if (AddExcludeButton != null)
+            {
+                AddExcludeButton.IsEnabled = _inputs.Count > 0;
+                AddExcludeButton.ToolTip = _inputs.Count > 0 ? "从本次待压缩的文件和文件夹中选择排除项" : "没有可压缩的文件或文件夹";
+            }
             _init = true;
             int cpus = Environment.ProcessorCount;
             ThreadBox.Text = cpus.ToString();
@@ -381,7 +388,7 @@ namespace SimpleZip
                 "· 7Z 支持 LZMA2 与 AES-256 加密\n" +
                 "· ZIP 支持 Deflate 与 AES-256 加密\n" +
                 "· TAR、TAR.GZ、XZ、BZ2 为归档/单流压缩格式，不支持加密\n" +
-                "· 在“排除”页可以按文件名、通配符、相对路径或文件夹添加排除规则；文件夹规则会排除其全部内容",
+                "· 在“排除”页点击“添加排除项”，从本次待压缩的文件和文件夹树中勾选要跳过的内容；勾选父级会排除整个文件夹，展开后可只勾选下级子项",
                 "添加到压缩文件 - 帮助", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
@@ -396,7 +403,6 @@ namespace SimpleZip
             _excludeRules.Clear();
             _excludeEnabled = true;
             if (ExcludeEnabledToggle != null) ExcludeEnabledToggle.IsChecked = true;
-            if (ExcludeInputBox != null) ExcludeInputBox.Text = "";
             DeleteSourceCheck.IsChecked = false;
             UpdateFormatUI();
             RefreshExcludeUI();
@@ -409,6 +415,7 @@ namespace SimpleZip
             bool exclude = ReferenceEquals(sender, TabExclude);
             PageGeneral.Visibility = exclude ? Visibility.Collapsed : Visibility.Visible;
             PageExclude.Visibility = exclude ? Visibility.Visible : Visibility.Collapsed;
+            if (!exclude) HideExcludePicker();
             if (TabHintText != null)
                 TabHintText.Text = exclude ? "排除规则仅作用于当前压缩任务" : "选择压缩格式、等级、更新方式与密码";
         }
@@ -416,7 +423,6 @@ namespace SimpleZip
         private void OpenExcludeTab_Click(object sender, RoutedEventArgs e)
         {
             if (TabExclude != null) TabExclude.IsChecked = true;
-            if (ExcludeInputBox != null) ExcludeInputBox.Focus();
         }
 
         private void ExcludeEnabledToggle_Click(object sender, RoutedEventArgs e)
@@ -425,60 +431,77 @@ namespace SimpleZip
             RefreshExcludeUI();
         }
 
-        private void ExcludeInputBox_TextChanged(object sender, TextChangedEventArgs e)
+        private void OpenExcludePicker_Click(object sender, RoutedEventArgs e)
         {
-            if (ExcludePlaceholder != null)
-                ExcludePlaceholder.Visibility = string.IsNullOrEmpty(ExcludeInputBox.Text) ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        private void ExcludeInputBox_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
+            if (_inputs.Count == 0)
             {
-                if (AddRuleFromInput(ExcludeInputBox.Text, false))
-                {
-                    ExcludeInputBox.Text = "";
-                }
-                e.Handled = true;
+                MessageBox.Show(this, "没有可压缩的文件或文件夹，无法选择排除项。", "添加到压缩文件", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
             }
+            if (TabExclude != null) TabExclude.IsChecked = true;
+            _pickerRoots = ExcludeTree.BuildRoots(_inputs);
+            ExcludeTreeView.ItemsSource = _pickerRoots;
+            ExcludeTreeEmptyHint.Visibility = _pickerRoots.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ExcludePickerOverlay.Visibility = Visibility.Visible;
+            if (_pickerRoots.Count == 1 && _pickerRoots[0].IsDirectory)
+                _pickerRoots[0].IsExpanded = true;
+            UpdatePickerSummary();
         }
 
-        private void AddRuleButton_Click(object sender, RoutedEventArgs e)
+        private void ExcludeNodeCheck_Click(object sender, RoutedEventArgs e)
         {
-            if (AddRuleFromInput(ExcludeInputBox.Text, false))
-                ExcludeInputBox.Text = "";
-            ExcludeInputBox.Focus();
+            Dispatcher.BeginInvoke(new Action(UpdatePickerSummary), DispatcherPriority.Background);
         }
 
-        private void QuickRule_Click(object sender, RoutedEventArgs e)
+        private void UpdatePickerSummary()
         {
-            string text = (sender as Button)?.Tag as string;
-            bool folder = string.Equals(text, "node_modules", StringComparison.OrdinalIgnoreCase) ||
-                          (!string.IsNullOrEmpty(text) && text.EndsWith("\\", StringComparison.Ordinal));
-            AddRuleFromInput(text, folder);
+            if (PickerSummaryText == null) return;
+            List<ExcludeRule> selected = ExcludeTree.CollectSelectedRules(_pickerRoots);
+            if (selected.Count == 0)
+                PickerSummaryText.Text = "尚未选择排除项";
+            else
+                PickerSummaryText.Text = "将添加 " + selected.Count + " 条排除规则（勾选父级整项排除，展开后可选择下级）";
+            if (ConfirmExcludePickerButton != null) ConfirmExcludePickerButton.IsEnabled = selected.Count > 0;
         }
 
-        private bool AddRuleFromInput(string raw, bool forceFolder)
+        private void ConfirmExcludePicker_Click(object sender, RoutedEventArgs e)
         {
-            bool added = false;
-            if (string.IsNullOrWhiteSpace(raw)) return false;
-            foreach (string part in raw.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                ExcludeRule rule = ExcludeRule.ParseInput(part, forceFolder);
-                if (rule != null && AddRule(rule)) added = true;
-            }
-            if (added) RefreshExcludeUI();
-            return added;
+            List<ExcludeRule> selected = ExcludeTree.CollectSelectedRules(_pickerRoots);
+            foreach (ExcludeRule rule in selected) AddRule(rule);
+            HideExcludePicker();
+            RefreshExcludeUI();
+        }
+
+        private void CancelExcludePicker_Click(object sender, RoutedEventArgs e)
+        {
+            HideExcludePicker();
+        }
+
+        private void HideExcludePicker()
+        {
+            if (ExcludePickerOverlay != null) ExcludePickerOverlay.Visibility = Visibility.Collapsed;
+            if (ExcludeTreeView != null) ExcludeTreeView.ItemsSource = null;
+            _pickerRoots = new List<ExcludeNode>();
         }
 
         private bool AddRule(ExcludeRule rule)
         {
             if (rule == null || string.IsNullOrEmpty(rule.Pattern)) return false;
-            string key = rule.Kind + "|" + rule.Pattern;
-            if (_excludeRules.Any(r => string.Equals(r.Kind + "|" + r.Pattern, key, StringComparison.OrdinalIgnoreCase)))
+            string key = rule.ToSevenZipPattern();
+            ExcludeRule existing = _excludeRules.FirstOrDefault(r => string.Equals(r.ToSevenZipPattern(), key, StringComparison.OrdinalIgnoreCase));
+            if (existing != null)
+            {
+                if (!existing.IsEnabled) existing.IsEnabled = true;
                 return false;
+            }
             _excludeRules.Add(rule);
             return true;
+        }
+
+        private void RuleEnabledToggle_Click(object sender, RoutedEventArgs e)
+        {
+            // 等待 ToggleButton 的双向绑定写回 IsEnabled 后再刷新汇总
+            Dispatcher.BeginInvoke(new Action(RefreshExcludeUI), DispatcherPriority.Background);
         }
 
         private void RemoveRule_Click(object sender, RoutedEventArgs e)
@@ -494,133 +517,48 @@ namespace SimpleZip
             RefreshExcludeUI();
         }
 
-        private string CompressionRoot
-        {
-            get { return SevenZip.GetCompressionRoot(_inputs); }
-        }
-
-        private string RelativePatternForPath(string path)
-        {
-            try
-            {
-                string full = Path.GetFullPath(path.Trim().Trim('"'));
-                string root = CompressionRoot;
-                if (!string.IsNullOrEmpty(root))
-                {
-                    string rootTrim = root.TrimEnd('\\');
-                    string prefix = rootTrim + "\\";
-                    if (full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                        return full.Substring(prefix.Length);
-                    if (string.Equals(full.TrimEnd('\\'), rootTrim, StringComparison.OrdinalIgnoreCase))
-                        return Path.GetFileName(rootTrim);
-                }
-                string name = Path.GetFileName(full.TrimEnd('\\'));
-                return string.IsNullOrEmpty(name) ? "" : name;
-            }
-            catch { return ""; }
-        }
-
-        private void AddPathRule(string path, bool folder)
-        {
-            string rel = RelativePatternForPath(path);
-            if (string.IsNullOrEmpty(rel)) return;
-            ExcludeRule rule = ExcludeRule.ParseInput(rel, folder);
-            if (rule != null) AddRule(rule);
-        }
-
-        private string BrowseStartDirectory()
-        {
-            try
-            {
-                string root = CompressionRoot;
-                if (!string.IsNullOrEmpty(root) && Directory.Exists(root)) return root;
-                if (_inputs.Count > 0)
-                {
-                    string first = _inputs[0];
-                    string dir = Directory.Exists(first) ? first : Path.GetDirectoryName(first);
-                    if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) return dir;
-                }
-            }
-            catch { }
-            return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        }
-
-        private void BrowseExcludeFile_Click(object sender, RoutedEventArgs e)
-        {
-            var dlg = new OpenFileDialog
-            {
-                Title = "选择要排除的文件",
-                Multiselect = true,
-                InitialDirectory = BrowseStartDirectory(),
-                Filter = "所有文件 (*.*)|*.*"
-            };
-            if (dlg.ShowDialog(this) == true)
-            {
-                bool changed = false;
-                foreach (string f in dlg.FileNames)
-                {
-                    string rel = RelativePatternForPath(f);
-                    if (string.IsNullOrEmpty(rel)) continue;
-                    ExcludeRule rule = ExcludeRule.ParseInput(rel, false);
-                    if (rule != null && AddRule(rule)) changed = true;
-                }
-                if (changed) RefreshExcludeUI();
-            }
-        }
-
-        private void BrowseExcludeFolder_Click(object sender, RoutedEventArgs e)
-        {
-            using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
-            {
-                dlg.Description = "选择要排除的文件夹";
-                dlg.ShowNewFolderButton = false;
-                dlg.SelectedPath = BrowseStartDirectory();
-                if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK && !string.IsNullOrEmpty(dlg.SelectedPath))
-                {
-                    AddPathRule(dlg.SelectedPath, true);
-                    RefreshExcludeUI();
-                }
-            }
-        }
-
-        private void ExcludeCard_DragOver(object sender, DragEventArgs e)
-        {
-            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
-            e.Handled = true;
-        }
-
-        private void ExcludeCard_Drop(object sender, DragEventArgs e)
-        {
-            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
-            string[] paths = e.Data.GetData(DataFormats.FileDrop) as string[];
-            if (paths == null) return;
-            foreach (string p in paths)
-            {
-                try
-                {
-                    if (Directory.Exists(p)) AddPathRule(p, true);
-                    else if (File.Exists(p)) AddPathRule(p, false);
-                }
-                catch { }
-            }
-            RefreshExcludeUI();
-            e.Handled = true;
-        }
-
         private void RefreshExcludeUI()
         {
             if (ExcludeList == null) return;
             int n = _excludeRules.Count;
+            int enabled = _excludeRules.Count(r => r.IsEnabled);
             int folders = _excludeRules.Count(r => r.Kind == ExcludeRuleKind.Folder);
             ExcludeTabCountText.Text = n.ToString();
-            ExcludeCountText.Text = n + " 条规则";
+            ExcludeCountText.Text = n == 0 ? "0 条规则" : (n + " 条规则" + (enabled < n ? " · " + enabled + " 条启用" : ""));
             ExcludeEmptyHint.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
             ExcludeStatusChipText.Text = _excludeEnabled ? "已启用" : "已关闭";
             ExcludeAddPanel.IsEnabled = _excludeEnabled;
             ExcludeAddPanel.Opacity = _excludeEnabled ? 1.0 : 0.55;
             ExcludeMainPanel.Opacity = _excludeEnabled ? 1.0 : 0.62;
             ExcludeSummaryText.Text = "共 " + n + " 条规则" + (_excludeEnabled ? "" : "（已关闭，不生效）");
-            ExcludeGeometrySummaryText.Text = n == 0 ? "" : (folders + " 个文件夹 · " + (n - folders) + " 个文件/通配符");
+            ExcludeGeometrySummaryText.Text = n == 0 ? "" : (folders + " 个文件夹 · " + (n - folders) + " 个文件");
+            if (AddExcludeButton != null)
+                AddExcludeButton.IsEnabled = _excludeEnabled && _inputs.Count > 0;
+
+            List<string> args = _excludeEnabled ? ExcludeRule.BuildSevenZipPatterns(_excludeRules) : new List<string>();
+            if (ExcludePreviewText != null)
+            {
+                if (n == 0)
+                    ExcludePreviewText.Text = "暂未设置排除项";
+                else if (!_excludeEnabled)
+                    ExcludePreviewText.Text = "排除功能已关闭，当前规则不会传给 7-Zip。";
+                else if (args.Count == 0)
+                    ExcludePreviewText.Text = "所有规则均已禁用，不会传给 7-Zip。";
+                else
+                    ExcludePreviewText.Text = "将向 7-Zip 传递 " + args.Count + " 条排除规则：";
+            }
+            if (ExcludeArgsText != null)
+            {
+                if (args.Count == 0)
+                    ExcludeArgsText.Text = "";
+                else
+                {
+                    string preview = string.Join("\n", args.Take(4).Select(a => "-x!" + a));
+                    if (args.Count > 4) preview += "\n…";
+                    ExcludeArgsText.Text = preview;
+                }
+            }
+
             if (GeneralExcludeText != null)
             {
                 if (n == 0)
@@ -630,13 +568,13 @@ namespace SimpleZip
                 }
                 else
                 {
-                    GeneralExcludeText.Text = _excludeEnabled ? ("已启用 " + n + " 条规则") : ("已关闭 " + n + " 条规则");
-                    List<string> args = ExcludeRule.BuildSevenZipPatterns(_excludeRules);
-                    GeneralExcludeText.ToolTip = string.Join("  ", args.Select(a => "-x!" + a));
+                    GeneralExcludeText.Text = !_excludeEnabled
+                        ? ("已关闭 " + n + " 条规则")
+                        : (enabled == 0 ? ("已禁用 " + n + " 条规则") : ("已启用 " + enabled + " 条规则"));
+                    GeneralExcludeText.ToolTip = args.Count > 0 ? string.Join("  ", args.Select(a => "-x!" + a)) : null;
                 }
             }
         }
-
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;

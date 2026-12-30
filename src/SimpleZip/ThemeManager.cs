@@ -102,6 +102,7 @@ namespace SimpleZip
                     SetBrush("AccentPressedBrush", "#0E7490");
                     SetBrush("AccentSoftBrush", "#99E0F2FE");
                     SetBrush("AccentTextBrush", "#075985");
+                    SetBrush("AccentOnBrush", "#FFFFFF");
                     SetBrush("HoverBrush", "#66E8F4F8");
                     SetBrush("HoverSoftBrush", "#66F0F7FA");
                     SetBrush("ToolbarHoverBrush", "#66E0F5FB");
@@ -137,6 +138,7 @@ namespace SimpleZip
                     SetBrush("AccentPressedBrush", "#0E7490");
                     SetBrush("AccentSoftBrush", "#E0F2FE");
                     SetBrush("AccentTextBrush", "#075985");
+                    SetBrush("AccentOnBrush", "#FFFFFF");
                     SetBrush("HoverBrush", "#F2F8FA");
                     SetBrush("HoverSoftBrush", "#F5F8FA");
                     SetBrush("ToolbarHoverBrush", "#E8F7FB");
@@ -177,6 +179,7 @@ namespace SimpleZip
                     SetBrush("AccentPressedBrush", "#0284C7");
                     SetBrush("AccentSoftBrush", "#4D0E3A47");
                     SetBrush("AccentTextBrush", "#7DD3FC");
+                    SetBrush("AccentOnBrush", "#06212A");
                     SetBrush("HoverBrush", "#403A4653");
                     SetBrush("HoverSoftBrush", "#38343F4A");
                     SetBrush("ToolbarHoverBrush", "#40334B57");
@@ -212,6 +215,7 @@ namespace SimpleZip
                     SetBrush("AccentPressedBrush", "#0284C7");
                     SetBrush("AccentSoftBrush", "#0E3A47");
                     SetBrush("AccentTextBrush", "#7DD3FC");
+                    SetBrush("AccentOnBrush", "#06212A");
                     SetBrush("HoverBrush", "#3A3A3A");
                     SetBrush("HoverSoftBrush", "#333333");
                     SetBrush("ToolbarHoverBrush", "#333333");

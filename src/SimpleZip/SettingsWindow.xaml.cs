@@ -13,8 +13,8 @@ namespace SimpleZip
         public SettingsWindow()
         {
             InitializeComponent();
-            SelectByTag(ThemeCombo, Settings.Theme, 0);
-            SelectByTag(MaterialCombo, Settings.WindowMaterial, 0);
+            SelectThemeRadio(Settings.Theme);
+            SelectMaterialRadio(Settings.WindowMaterial);
             SelectByTag(FormatCombo, Settings.DefaultFormat, 0);
             SelectByTag(LevelCombo, Settings.DefaultLevel.ToString(), 3);
             SelectByTag(OverwriteCombo, Settings.ExtractOverwrite, 0);
@@ -39,6 +39,21 @@ namespace SimpleZip
             }
         }
 
+        private void SelectThemeRadio(string theme)
+        {
+            string v = ThemeManager.Normalize(theme);
+            ThemeLightRadio.IsChecked = v == "light";
+            ThemeDarkRadio.IsChecked = v == "dark";
+            ThemeSystemRadio.IsChecked = v == "system";
+        }
+
+        private void SelectMaterialRadio(string material)
+        {
+            bool solid = string.Equals(material, "solid", StringComparison.OrdinalIgnoreCase);
+            MaterialSolidRadio.IsChecked = solid;
+            MaterialGlassRadio.IsChecked = !solid;
+        }
+
         private static void SelectByTag(ComboBox combo, string tag, int fallbackIndex)
         {
             for (int i = 0; i < combo.Items.Count; i++)
@@ -52,7 +67,7 @@ namespace SimpleZip
             combo.SelectedIndex = fallbackIndex;
         }
 
-        private static string Tag(ComboBox combo)
+        private static new string Tag(ComboBox combo)
         {
             return (combo.SelectedItem as ComboBoxItem)?.Tag as string;
         }
@@ -85,22 +100,26 @@ namespace SimpleZip
             catch { }
         }
 
-        private void ThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void ThemeRadio_Checked(object sender, RoutedEventArgs e)
         {
             if (_loading) return;
-            string theme = Tag(ThemeCombo) ?? "light";
+            string theme = (sender as RadioButton)?.Tag as string ?? "light";
+            if (string.Equals(Settings.Theme, theme, StringComparison.OrdinalIgnoreCase)) return;
             Settings.Theme = theme;
             ThemeManager.Apply(Settings.Theme);
             NotifyOwner();
         }
 
-        private void MaterialCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void MaterialRadio_Checked(object sender, RoutedEventArgs e)
         {
             if (_loading) return;
-            Settings.WindowMaterial = Tag(MaterialCombo) ?? "glass";
+            string material = (sender as RadioButton)?.Tag as string ?? "glass";
+            if (string.Equals(Settings.WindowMaterial, material, StringComparison.OrdinalIgnoreCase)) return;
+            Settings.WindowMaterial = material;
             WindowGlass.ResetSupportCache();
             ThemeManager.Apply(Settings.Theme, true);
             WindowGlass.Refresh(this);
+            if (Owner != null) WindowGlass.Refresh(Owner);
             NotifyOwner();
         }
 

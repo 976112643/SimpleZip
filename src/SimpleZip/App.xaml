@@ -23,6 +23,7 @@
             <SolidColorBrush x:Key="AccentPressedBrush" Color="#0E7490" />
             <SolidColorBrush x:Key="AccentSoftBrush" Color="#E0F2FE" />
             <SolidColorBrush x:Key="AccentTextBrush" Color="#075985" />
+            <SolidColorBrush x:Key="AccentOnBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="HoverBrush" Color="#F2F8FA" />
             <SolidColorBrush x:Key="HoverSoftBrush" Color="#F5F8FA" />
             <SolidColorBrush x:Key="ToolbarHoverBrush" Color="#E8F7FB" />
@@ -331,9 +332,14 @@
                             <StackPanel Orientation="Horizontal" Background="Transparent">
                                 <Border x:Name="box" Width="18" Height="18" CornerRadius="4" Background="{DynamicResource CheckBoxBgBrush}"
                                         BorderBrush="{DynamicResource CheckBoxBorderBrush}" BorderThickness="1.2" VerticalAlignment="Center" SnapsToDevicePixels="True">
-                                    <Path x:Name="check" Data="M3.6 9.2 L7.2 12.6 L14 4.8" Stroke="White" StrokeThickness="2"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"
-                                          Width="14" Height="14" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Grid>
+                                        <Path x:Name="check" Data="M3.6 9.2 L7.2 12.6 L14 4.8" Stroke="{DynamicResource AccentOnBrush}" StrokeThickness="2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"
+                                              Width="14" Height="14" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Path x:Name="partial" Data="M3.5 9 H10.5" Stroke="{DynamicResource AccentOnBrush}" StrokeThickness="2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"
+                                              Width="14" Height="14" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
                                 </Border>
                                 <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"
                                                   TextElement.Foreground="{TemplateBinding Foreground}" />
@@ -343,6 +349,11 @@
                                     <Setter TargetName="box" Property="Background" Value="{DynamicResource AccentBrush}" />
                                     <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                     <Setter TargetName="check" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="{x:Null}">
+                                    <Setter TargetName="box" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                    <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                    <Setter TargetName="partial" Property="Visibility" Value="Visible" />
                                 </Trigger>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
