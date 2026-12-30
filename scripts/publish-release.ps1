@@ -150,7 +150,8 @@ function Invoke-GiteePublish {
             tag_name = $Tag
             name = "SimpleZip $Version"
             body = $notes
-            prerelease = 'false'
+            prerelease = $false
+            target_commitish = 'master'
         }
         $created = Invoke-RestMethod -Method Post -Uri "https://gitee.com/api/v5/repos/$Repo/releases" -Body $body -ContentType 'application/x-www-form-urlencoded' -TimeoutSec 60
         if (-not $created -or -not $created.id) { throw 'Gitee 创建 Release 未返回 id' }
@@ -160,14 +161,12 @@ function Invoke-GiteePublish {
     Add-Type -AssemblyName System.Net.Http
     foreach ($file in $Files) {
         $name = Split-Path $file -Leaf
-        $url = "https://gitee.com/api/v5/repos/$Repo/releases/$releaseId/attach_files"
+        $url = "https://gitee.com/api/v5/repos/$Repo/releases/$releaseId/attach_files?access_token=$([Uri]::EscapeDataString($Token))"
         $client = New-Object System.Net.Http.HttpClient
         $client.Timeout = [TimeSpan]::FromMinutes(10)
         $form = New-Object System.Net.Http.MultipartFormDataContent
         $stream = [IO.File]::OpenRead($file)
         try {
-            $tokenContent = New-Object System.Net.Http.StringContent($Token)
-            $form.Add($tokenContent, 'access_token')
             $fileContent = New-Object System.Net.Http.StreamContent($stream)
             $form.Add($fileContent, 'file', $name)
             $resp = $client.PostAsync($url, $form).GetAwaiter().GetResult()
