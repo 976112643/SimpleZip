@@ -14,7 +14,7 @@ namespace SimpleZip
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            WindowActivation.Attach(this);
+            WindowActivation.AttachPrompt(this);
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e)

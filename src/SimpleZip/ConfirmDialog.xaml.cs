@@ -21,7 +21,7 @@ namespace SimpleZip
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            WindowActivation.Attach(this);
+            WindowActivation.AttachPrompt(this);
             OkButton.Focus();
         }
 

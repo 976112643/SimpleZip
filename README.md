@@ -89,8 +89,10 @@
   Acrylic，避免 Win10 Acrylic 每帧重算模糊导致的拖动不跟手，也不切换到不透明纯色。浅色/深色分别采用云母白与烟熏石墨色调；
   系统不支持透明效果或用户在设置中选择“纯色”时自动降级为实色主题，所有窗口仍保留系统原生阴影。
   模态子窗口首帧：`SourceInitialized` 先铺设主题底色，`Loaded` 应用玻璃材质后调用 `UpdateLayout` + `InvalidateRect` +
-  `RedrawWindow(RDW_INVALIDATE|RDW_UPDATENOW|RDW_ALLCHILDREN|RDW_FRAME)`，并在 `ContentRendered`/空闲时再复绘，
-  不依赖焦点激活或鼠标拖动即可正常显示设置、关于、消息框、压缩/解压等弹窗内容。
+  `RedrawWindow(RDW_INVALIDATE|RDW_UPDATENOW|RDW_ALLCHILDREN|RDW_FRAME)`，并在 `ContentRendered`/空闲时再复绘；
+  消息框、确认框、关于框等提示窗口还会在加载后的 `Render` 与 70/140ms 异步阶段重新执行
+  `Activate + SetWindowPos(SWP_SHOWWINDOW)`、强制重绘并调用 `DwmFlush`，保证嵌套模态（压缩/解压框上再弹提示）
+  首帧立即合成，且不阻塞窗口打开。
 - 24 个扩展名：`7z zip rar tar gz tgz bz2 tbz tbz2 xz txz cab iso wim lzh arj cpio deb rpm vhd vhdx dmg msi 001`。
 
 ## 界面配图

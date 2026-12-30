@@ -129,8 +129,9 @@ README.txt                            本说明
   浅色/深色采用云母白与烟熏石墨色调，保证文字与控件清晰可读。系统不支持透明效果或开启“减少透明效果”时
   自动降级为实色主题；也可在“设置 -> 外观 -> 窗口材质”中选择纯色。所有窗口均保留系统原生窗口阴影。
   所有模态子窗口（设置、关于、消息框、压缩/解压、进度、确认框）在 SourceInitialized 先用主题底色兜底，
-  Loaded 应用玻璃材质后显式调用 InvalidateRect/RedrawWindow 强制提交首帧，并在 ContentRendered/空闲时复绘，
-  打开即显示内容，不依赖拖动窗口或焦点激活触发重绘。
+  Loaded 应用玻璃材质后显式调用 InvalidateRect/RedrawWindow 强制提交首帧，并在 ContentRendered/空闲时复绘；
+  消息框、确认框、关于框另在 Render 与 70/140ms 后异步执行 Activate + SetWindowPos(SWP_SHOWWINDOW)、
+  强制重绘并调用 DwmFlush，嵌套模态（压缩/解压框上弹提示）也能立即显示，不依赖拖动或焦点激活触发重绘。
 - 主题：选项 -> 主题 -> 浅色 / 深色 / 跟随系统（也可在设置 -> 外观切换）；默认浅色，偏好保存在
   HKCU\Software\SimpleZip\Theme（light / dark / system）。
 

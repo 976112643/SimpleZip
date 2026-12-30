@@ -50,10 +50,35 @@ namespace SimpleZip
         public static void Attach(Window window)
         {
             if (window == null || SuppressActivation) return;
-            // 已有 Owner 的模态子窗（设置/压缩/解压/消息框等）由 WPF/Win32 自动管理前台归属，不再抢占焦点；
+            // 已有 Owner 的模态子窗（设置/压缩/解压等）由 WPF/Win32 自动管理前台归属，不再抢占焦点；
             // 离屏预热窗口（ShowActivated=false）也不应激活。
             if (window.Owner != null || !window.ShowActivated) return;
             window.Dispatcher.BeginInvoke(new Action(() => ActivateOnce(window)), DispatcherPriority.Loaded);
+        }
+
+        /// <summary>
+        /// 提示框（消息/确认/关于）在 Loaded 及首帧延迟阶段调用：只做 Activate + SetWindowPos(SWP_SHOWWINDOW)，
+        /// 不执行 AttachThreadInput/SwitchToThisWindow 等前台抢占，避免嵌套模态（压缩框上再弹消息框）停在未激活状态。
+        /// </summary>
+        public static void AttachPrompt(Window window)
+        {
+            if (window == null || SuppressActivation) return;
+            window.Dispatcher.BeginInvoke(new Action(() => EnsurePromptVisible(window)), DispatcherPriority.Loaded);
+        }
+
+        internal static void EnsurePromptVisible(Window window)
+        {
+            if (window == null || SuppressActivation) return;
+            try
+            {
+                if (!window.IsVisible) return;
+                IntPtr hwnd = new WindowInteropHelper(window).Handle;
+                if (hwnd == IntPtr.Zero) return;
+                window.Activate();
+                SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+                if (!window.IsActive) window.Activate();
+            }
+            catch { }
         }
 
         public static void ActivateOnce(Window window)

@@ -111,17 +111,8 @@ namespace SimpleZip
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            if (Owner == null)
-            {
-                WindowStartupLocation = WindowStartupLocation.CenterScreen;
-                ShowInTaskbar = true;
-            }
-            else
-            {
-                WindowStartupLocation = WindowStartupLocation.CenterOwner;
-                ShowInTaskbar = false;
-            }
-            WindowActivation.Attach(this);
+            // 位置与任务栏状态已在 ShowDialog 前由 UiDialogs 设置；此处不再改动窗口样式，避免首帧被重置。
+            WindowActivation.AttachPrompt(this);
             if (_defaultButton != null) _defaultButton.Focus();
         }
 

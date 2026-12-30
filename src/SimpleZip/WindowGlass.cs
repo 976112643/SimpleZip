@@ -78,6 +78,9 @@ namespace SimpleZip
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
         [DllImport("dwmapi.dll")]
+        private static extern int DwmFlush();
+
+        [DllImport("dwmapi.dll")]
         private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 
         [DllImport("user32.dll")]
@@ -185,6 +188,10 @@ namespace SimpleZip
             private bool _systemBackdropApplied;
             private bool _accentApplied;
             private bool _sizeMoveBlurFallback;
+            private readonly bool _isPromptWindow;
+            private readonly Stopwatch _openWatch = Stopwatch.StartNew();
+            private DispatcherTimer _promptTimer;
+            private int _promptTimerTicks;
 
             public Border RootBorder { get; set; }
 
@@ -192,6 +199,7 @@ namespace SimpleZip
             {
                 _window = window;
                 RootBorder = rootBorder;
+                _isPromptWindow = window is MessageDialog || window is ConfirmDialog || window is AboutDialog;
                 try
                 {
                     // 外框圆角交给 DWM（Win11 系统圆角 / Win10 原生直角），不裁剪客户区避免黑角与阴影缺失
@@ -284,6 +292,19 @@ namespace SimpleZip
                 catch { }
                 try { _window.UpdateLayout(); } catch { }
                 ForceRepaint();
+                if (_isPromptWindow)
+                {
+                    try
+                    {
+                        IntPtr hwnd = new WindowInteropHelper(_window).Handle;
+                        Logger.Info(string.Format("提示框计时: Loaded +{0:F1}ms visible={1} active={2} owner={3} hwnd=0x{4:X}",
+                            _openWatch.Elapsed.TotalMilliseconds, _window.IsVisible, _window.IsActive,
+                            _window.Owner == null ? "none" : _window.Owner.GetType().Name,
+                            hwnd.ToInt64()));
+                    }
+                    catch { }
+                }
+                SchedulePromptFirstFrame("Loaded");
                 try
                 {
                     _window.Dispatcher.BeginInvoke(new Action(ForceRepaint), DispatcherPriority.ApplicationIdle);
@@ -295,6 +316,81 @@ namespace SimpleZip
             {
                 if (_closed) return;
                 ForceRepaint();
+                if (_isPromptWindow)
+                {
+                    try
+                    {
+                        Logger.Info(string.Format("提示框计时: ContentRendered +{0:F1}ms visible={1} active={2}",
+                            _openWatch.Elapsed.TotalMilliseconds, _window.IsVisible, _window.IsActive));
+                    }
+                    catch { }
+                    SchedulePromptFirstFrame("ContentRendered");
+                }
+            }
+
+            private void SchedulePromptFirstFrame(string stage)
+            {
+                if (_closed || !_isPromptWindow) return;
+                try
+                {
+                    _window.Dispatcher.BeginInvoke(new Action(() => CommitPromptFirstFrame("Render:" + stage)), DispatcherPriority.Render);
+                }
+                catch { }
+                try
+                {
+                    if (_promptTimer == null)
+                    {
+                        _promptTimer = new DispatcherTimer(DispatcherPriority.Background, _window.Dispatcher);
+                        _promptTimer.Tick += PromptTimer_Tick;
+                    }
+                    if (!_promptTimer.IsEnabled)
+                    {
+                        _promptTimerTicks = 0;
+                        _promptTimer.Interval = TimeSpan.FromMilliseconds(70);
+                        _promptTimer.Start();
+                    }
+                }
+                catch { }
+            }
+
+            private void PromptTimer_Tick(object sender, EventArgs e)
+            {
+                _promptTimerTicks++;
+                if (_closed)
+                {
+                    try { _promptTimer.Stop(); } catch { }
+                    return;
+                }
+                CommitPromptFirstFrame("Timer" + (_promptTimerTicks * 70) + "ms");
+                if (_promptTimerTicks >= 2 && _promptTimer != null)
+                {
+                    try { _promptTimer.Stop(); } catch { }
+                }
+            }
+
+            /// <summary>
+            /// 提示框专用首帧提交：嵌套模态（压缩框上弹消息框）在 Win10 Acrylic 下即使同步 RedrawWindow 也可能尚未合成。
+            /// 在 Render/ApplicationIdle 与 70/140ms 时重新 Activate + SetWindowPos(SWP_SHOWWINDOW)，
+            /// 强制重绘并调用 DwmFlush 等待 DWM 提交当前帧；只异步执行，不阻塞窗口打开。
+            /// </summary>
+            private void CommitPromptFirstFrame(string stage)
+            {
+                if (_closed || !_isPromptWindow) return;
+                try
+                {
+                    if (!_window.IsVisible) return;
+                    IntPtr hwnd = new WindowInteropHelper(_window).Handle;
+                    if (hwnd == IntPtr.Zero) return;
+                    WindowActivation.EnsurePromptVisible(_window);
+                    try { _window.UpdateLayout(); } catch { }
+                    ForceRepaint();
+                    int flush = 0;
+                    try { flush = DwmFlush(); } catch { }
+                    Logger.Info(string.Format("提示框计时: ForceRepaint {0} +{1:F1}ms visible={2} active={3} flush=0x{4:X} hwnd=0x{5:X}",
+                        stage, _openWatch.Elapsed.TotalMilliseconds, _window.IsVisible, _window.IsActive,
+                        flush, hwnd.ToInt64()));
+                }
+                catch { }
             }
 
             /// <summary>强制窗口及其子 HWND 立即重绘，确保模态子窗口首帧不依赖鼠标拖动或焦点激活。</summary>
@@ -326,6 +422,16 @@ namespace SimpleZip
             private void Window_Closed(object sender, EventArgs e)
             {
                 _closed = true;
+                try
+                {
+                    if (_promptTimer != null)
+                    {
+                        _promptTimer.Stop();
+                        _promptTimer.Tick -= PromptTimer_Tick;
+                        _promptTimer = null;
+                    }
+                }
+                catch { }
                 ThemeManager.ThemeChanged -= ThemeManager_ThemeChanged;
                 _window.SourceInitialized -= Window_SourceInitialized;
                 _window.Loaded -= Window_Loaded;
