@@ -1,1 +1,1 @@
-#define MyAppVersion "2026.12.30.1"
+#define MyAppVersion "2026.12.30.2"

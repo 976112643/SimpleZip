@@ -33,7 +33,9 @@
    C:\Program Files\SimpleZip，uap10:AllowExternalContent=true），并将自签名代码签名
    证书 SimpleZipSparse.cer（CN=SimpleZip）导入本机“受信任的根证书颁发机构”和“受信任人”。
    Win11 资源管理器一级只显示“简单压缩”一个应用分组，内部按选中项动态显示：
-   用简单压缩打开 / 解压到当前文件夹 / 解压到… / 添加到压缩包… / 压缩为 ZIP。
+   用简单压缩打开 / 解压到当前文件夹 / 解压到… / 添加到压缩包… / 压缩为 ZIP，
+   各命令带彩书图标（GetIcon 返回安装目录中 SimpleZipModernMenu.dll 绝对路径 + 资源 ID 101，
+   图标含 16/20/24/32/48/256 等多尺寸）。
    经典 7-zip.dll 扩展保持不变，Win11“显示更多选项”与 Win10 继续使用经典菜单。
 3. 安装器自动创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）。
 4. 安装器会写入默认主题：HKCU\Software\SimpleZip\Theme = light（字符串）；

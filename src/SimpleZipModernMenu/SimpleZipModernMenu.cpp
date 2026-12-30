@@ -70,10 +70,17 @@ std::wstring QuoteArg(const std::wstring& value) {
     return out;
 }
 
-std::wstring GetModuleDirectory() {
-    wchar_t buf[MAX_PATH * 4] = { 0 };
+std::wstring GetModuleFilePath() {
+    wchar_t buf[32768] = { 0 };
     DWORD n = GetModuleFileNameW(g_hModule, buf, (DWORD)(sizeof(buf) / sizeof(buf[0])));
+    if (n == 0 || n >= sizeof(buf) / sizeof(buf[0])) return L"";
     std::wstring path(buf, n);
+    if (path.size() >= 4 && path.compare(0, 4, L"\\\\?\\") == 0) path = path.substr(4);
+    return path;
+}
+
+std::wstring GetModuleDirectory() {
+    std::wstring path = GetModuleFilePath();
     size_t pos = path.find_last_of(L"\\/");
     return pos == std::wstring::npos ? std::wstring() : path.substr(0, pos);
 }
@@ -242,6 +249,21 @@ public:
     HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*, LPWSTR* ppszIcon) override {
         if (!ppszIcon) return E_POINTER;
         *ppszIcon = nullptr;
+        // Explorer 在 Win11 现代菜单中不会以 DLL 目录为基准解析相对图标路径，必须返回绝对路径 + 资源 ID。
+        std::wstring dllPath = GetModuleFilePath();
+        if (!dllPath.empty()) {
+            std::wstring icon = dllPath + L",-101";
+            HRESULT hr = SHStrDupW(icon.c_str(), ppszIcon);
+            if (SUCCEEDED(hr)) return hr;
+        }
+        std::wstring dir = GetModuleDirectory();
+        if (!dir.empty()) {
+            std::wstring ico = dir + L"\\icons\\style1.ico";
+            if (GetFileAttributesW(ico.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                HRESULT hr = SHStrDupW(ico.c_str(), ppszIcon);
+                if (SUCCEEDED(hr)) return hr;
+            }
+        }
         return SHStrDupW(L"SimpleZipModernMenu.dll,-101", ppszIcon);
     }
 

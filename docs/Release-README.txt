@@ -1,4 +1,4 @@
-简单压缩 2026.12.30.1（SimpleZip，WPF 版）
+简单压缩 2026.12.30.2（SimpleZip，WPF 版）
 ====================================
 
 基于 7-Zip 26.06 引擎与原生资源管理器 Shell 扩展的 Windows 压缩软件。
@@ -15,7 +15,7 @@
 
 安装
 ----
-推荐使用安装程序 SimpleZip-Setup-2026.12.30.1.exe：
+推荐使用安装程序 SimpleZip-Setup-2026.12.30.2.exe：
 
 1. 双击运行安装程序，确认 UAC 提权后自动安装到 C:\Program Files\SimpleZip，
    无许可页、目录选择页、开始菜单组页、选项页、欢迎页、就绪页、占用提示页与完成页，
@@ -33,7 +33,9 @@
    C:\Program Files\SimpleZip，uap10:AllowExternalContent=true），并将自签名代码签名
    证书 SimpleZipSparse.cer（CN=SimpleZip）导入本机“受信任的根证书颁发机构”和“受信任人”。
    Win11 资源管理器一级只显示“简单压缩”一个应用分组，内部按选中项动态显示：
-   用简单压缩打开 / 解压到当前文件夹 / 解压到… / 添加到压缩包… / 压缩为 ZIP。
+   用简单压缩打开 / 解压到当前文件夹 / 解压到… / 添加到压缩包… / 压缩为 ZIP，
+   各命令带彩书图标（GetIcon 返回安装目录中 SimpleZipModernMenu.dll 绝对路径 + 资源 ID 101，
+   图标含 16/20/24/32/48/256 等多尺寸）。
    经典 7-zip.dll 扩展保持不变，Win11“显示更多选项”与 Win10 继续使用经典菜单。
 3. 安装器自动创建开始菜单快捷方式（简单压缩、修复压缩包关联与右键菜单、卸载）。
 4. 安装器会写入默认主题：HKCU\Software\SimpleZip\Theme = light（字符串）；
@@ -43,7 +45,7 @@
    - 开始菜单“修复压缩包关联与右键菜单”（会请求管理员权限）
    - 命令行（管理员）：SimpleZip.exe --register-assoc（完成后自动重启资源管理器）
 
-也可直接解压便携版 SimpleZip-2026.12.30.1-win64.zip 后运行 SimpleZip.exe；
+也可直接解压便携版 SimpleZip-2026.12.30.2-win64.zip 后运行 SimpleZip.exe；
 便携版需要手动以管理员身份运行一次 SimpleZip.exe --register-assoc 以启用
 资源管理器右键菜单和文件关联。
 
